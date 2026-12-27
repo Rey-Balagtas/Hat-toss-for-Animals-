@@ -150,6 +150,7 @@ local function launch(p,id,token)
  p.aim=nil
  local _,perfect=R.beat(t-math.clamp(p.user:GetNetworkPing(),0,.18))
  local v=R.reward(a.s,d.h,first,nil,perfect)
+ v.discovered=not d.index[v.name]
  v.id=guid() v.x=x v.z=z v.lane=lane v.seed=math.random(1,999999) v.stitch=d.stitch
  v.special=not first and not d.special and (v.m>1 or v.k>=4 or v.luck>=6)
  if v.special then d.special=true end
@@ -159,7 +160,7 @@ local function launch(p,id,token)
  claims[id]=ok and now()+4 or nil
  if not ok or p.leaving then return end
  if not root(p) or not p.frozen then send(p,"Reset") return end
- p.release=now()+14
+ p.release=now()+18
  p.cool=now()+1
  refresh(p)
  remote:FireAllClients("Flight",p.user.UserId,id,{pet=v,untilTime=claims[id]})

@@ -5,17 +5,20 @@ local run=game:GetService("RunService")
 local gui=game:GetService("GuiService")
 local R=require(S:WaitForChild("Rules"))
 local A=require(S:WaitForChild("Art"))
+local Motion=require(S:WaitForChild("Motion"))
+Motion.start()
 local D=require(S:WaitForChild("Director"))
 local audio=require(S.Audio)
 local U=require(S:WaitForChild("UI"))
 local remote=S:WaitForChild("Toss")
 local world=workspace:WaitForChild("HatThrowWorld")
+require(S.Skin).course(world)
 local cam=workspace.CurrentCamera
 local V,F,B=Vector3.new,CFrame.new,CFrame.Angles
 local function now() return workspace:GetServerTimeNow() end
 local function send(...) remote:FireServer(...) end
 local d,plot,plotX,z,lane,character,root
-local mode,started,noticeUntil="Explore",0,0
+local mode,started="Explore",0
 local arrivals={}
 local nextBird,nextStep,nextBell=0,0,0
 local director,token,focus,zoom,menu,page,action,record,last,preview,quick,swap,confirm
@@ -28,7 +31,7 @@ highlight.DepthMode=Enum.HighlightDepthMode.Occluded highlight.Enabled=false
 local function touch() return input.PreferredInput==Enum.PreferredInput.Touch end
 local function pad() return input.PreferredInput==Enum.PreferredInput.Gamepad end
 local function notice(msg,seconds)
- U.toast.Text=msg noticeUntil=now()+(seconds or 2.4)
+ U.notify(msg,seconds or 2.5)
 end
 local faded={}
 local function clearTrainingView()
@@ -42,7 +45,7 @@ local function change(m)
  mode=m started=now() U.gui:SetAttribute("Mode",m)
  U.hud.Visible=m=="Explore"
  U.picker.Visible=m=="Aim" U.training.Visible=m=="Train"
- U.bars.Visible=m=="Entry" U.cinema.Visible=m=="Luck" or m=="Throw"
+ U.bars.Visible=m=="Entry" U.cinema.Visible=m=="Throw"
  highlight.Enabled=false
  U.panel.Visible=m=="Menu"
  if m~="Menu" then gui.SelectedObject=nil end
@@ -54,7 +57,7 @@ local function cleanup()
  if director then director:close() director=nil end
  for b in labels do if b.Parent then b.Enabled=true end end
  table.clear(labels)
- if not preview and (mode=="Throw" or mode=="Luck") then send("Done") end
+ if not preview and (mode=="Throw") then send("Done") end
  record=nil preview=nil menu=nil focus=nil
  change("Explore")
 
@@ -67,24 +70,38 @@ local function cinema(v,test)
  for _,b in world:GetDescendants() do
   if b:IsA("BillboardGui") and b.Enabled then labels[b]=true b.Enabled=false end
  end
- local roll=not test or tour==2
- U.skip.Visible=not tour
- U.shade.Visible=roll U.die.Visible=roll
- U.prize.Visible=false U.name.Text="" U.size.Text="" U.pay.Text="" U.odds.Text="" U.word.Text=""
- U.chip.Visible=not roll
- U.chip.Text=v.first and "FIRST CATCH" or v.demo and "PREVIEW ×"..v.luck or "☘ LUCK ×"..v.luck
- noticeUntil=0
- change(roll and "Luck" or "Throw")
+ U.skip.Visible=true
+ U.resetCatch()
+ U.clearNotices()
+ change("Throw")
+end
+-- Map footage seconds to the shared pose/effects clock. The second showcase shot starts in flight.
+local fullKeys={{0,0},{2.04,2.34},{4.52,3.56},{5.49,4.12},{6.55,4.32},{9.22,6.32},{11.32,7.64},{14.5,10}}
+local secondKeys={{0,2.52},{3.48,3.56},{3.9,4.12},{4.14,4.32},{7.02,6.32},{9.42,7.64},{13,10}}
+local shortKeys={{0,0},{.45,2.34},{1.08,3.56},{1.25,4.12},{1.75,6.32},{2.03,7.64},{3,10}}
+local function filmTime(elapsed)
+ local keys=quick and shortKeys or tour==2 and secondKeys or fullKeys
+ for i=2,#keys do
+  local a,b=keys[i-1],keys[i]
+  if elapsed<=b[1] then return a[2]+(b[2]-a[2])*(elapsed-a[1])/(b[1]-a[1]) end
+ end
+ return 10
 end
 local function showcase(stage)
  tour=stage
  local v=R.reward(stage==1 and 6 or 12,stage==1 and 1 or 5,false,{6,6,stage==1 and 2 or 3})
- v.demo=true v.z=stage==1 and 153 or 405 v.x=0
+ v.demo=true v.z=stage==1 and 177 or 305 v.x=0
  cinema(v,true)
 end
 local options={}
 local function option(text,fn) table.insert(options,{text,fn}) end
+local filters={"All","Pen","Storage","Locked"}
+local filter,rank,query=1,false,""
 local function show(name,i)
+ if menu~=name then
+  filter,rank,query=1,false,""
+  U.search.Text=""
+ end
  menu=name page=i or 1 options={}
  local entries
  local title,text,obj=name,"",nil
@@ -146,8 +163,22 @@ local function show(name,i)
   if d.carry then table.insert(all,{d.carry,"Carried"}) end
   for _,v in d.pens do table.insert(all,{v,"Pen"}) end
   for _,v in d.bag do table.insert(all,{v,"Storage"}) end
+  if swap then filter,rank,query=2,false,"" U.search.Text="" end
+  for j=#all,1,-1 do
+   local v,loc=unpack(all[j])
+   local match=filter==1 or loc==filters[filter] or filter==4 and v.locked
+   local key=v.name.." "..R.sizes[v.k][1].." "..R.finishes[v.m][1]
+   if not match or not string.find(string.lower(key),query,1,true) then table.remove(all,j) end
+  end
+  if rank then
+   table.sort(all,function(a,b)
+    if a[1].income==b[1].income then return tostring(a[1].id)<tostring(b[1].id) end
+    return a[1].income>b[1].income
+   end)
+  end
+  U.filters(filters[filter],rank,swap~=nil,query~="")
   wrap(#all)
-  title=(name=="Sell" and "Sell Animals" or "My Animals").."   "..#d.pens.."/"..d.slots
+  title=swap and "Choose a pen animal" or (name=="Sell" and "Sell Animals" or "My Animals").."   "..#d.pens.."/"..d.slots
   text="No animals yet"
   if all[page] then
    local v,loc=unpack(all[page])
@@ -167,7 +198,7 @@ local function show(name,i)
     if loc~="Storage" then option("Store",function() send("Store",v.id) end) end
     if loc~="Pen" then
      option(#d.pens>=d.slots and "Swap" or "Place",function()
-      if #d.pens>=d.slots then swap=v.id show("Pen",d.carry and 2 or 1) else send("Place",v.id) end
+      if #d.pens>=d.slots then swap=v.id show("Pen",1) else send("Place",v.id) end
      end)
     elseif swap then option("Swap here",function() send("Place",swap,v.id) swap=nil end) end
    end
@@ -175,8 +206,9 @@ local function show(name,i)
  end
  local items={}
  for _,o in ipairs(options) do table.insert(items,o[1]) end
+ U.reduced=d.settings.Reduced
  U.catalog(name=="Hats" and page or nil,d)
- U.menu(title,text,obj,items) U.list(entries,page,d,name=="Sell") change("Menu")
+ U.menu(title,text,obj,items,name,d) U.list(entries,page,d,name=="Sell") change("Menu")
  if pad() then gui.SelectedObject=U.panel.Panel.Close end
 end
 local function targetAt(a,t)
@@ -224,15 +256,27 @@ local function throw()
  if r>d.range then notice("Needs Range "..r) return end
  change("Committed") send("Throw",focus,token)
 end
+U.search.FocusLost:Connect(function()
+ if (menu=="Pen" or menu=="Sell") and not swap then
+  if query==string.lower(U.search.Text) then return end
+  query=string.lower(U.search.Text)
+  confirm=nil
+  show(menu,1)
+ end
+end)
 function U.action(name)
+ if name=="Filter" or name=="Sort" then
+  if not swap and (menu=="Pen" or menu=="Sell") then
+   if name=="Filter" then filter=filter%#filters+1 else rank=not rank end
+   confirm=nil show(menu,1)
+  end
+  return
+ end
  shopTime=nil
  if name:match("^Row") and menu then confirm=nil show(menu,tonumber(name:sub(4))) return end
  if name:match("^Pick") and menu=="Hats" then show("Hats",U.pick(tonumber(name:sub(-1)))) return end
- if name=="Skip" and (mode=="Throw" or mode=="Luck") then
-  tour=nil
-  director.prev=8.9
-  change("Throw") started=now()-(quick and 2.64 or 9.18)
-  U.shade.Visible=false U.die.Visible=false audio.clear()
+ if name=="Skip" and (mode=="Throw") then
+  cleanup()
  elseif name=="Back" or name=="Stop" then send("Stop") cleanup()
  elseif name=="Boost" then send("Boost")
  elseif name=="Throw" then throw()
@@ -272,7 +316,7 @@ input.InputBegan:Connect(function(io,used)
  if k=="ButtonB" or k=="Q" then
   if mode=="Menu" then U.action("Close")
   elseif mode=="Aim" or mode=="Train" or mode=="Entry" then U.action("Back")
-  elseif mode=="Throw" or mode=="Luck" then U.action("Skip") end
+  elseif mode=="Throw" then U.action("Skip") end
   return
  end
  if used and k~="ButtonA" then return end
@@ -297,6 +341,7 @@ local function flight(uid,pet)
  local player=game.Players:GetPlayerByUserId(uid)
  local head=player and player.Character and player.Character:FindFirstChild("Head")
  if not head then return end
+ Motion.spectate(player.Character)
  local hat=A.hat(localWorld,pet.h,1,pet.stitch)
  local start=head.Position+V(0,.5,0)
  local dest=V(pet.x,-9,-pet.z)
@@ -317,6 +362,7 @@ remote.OnClientEvent:Connect(function(event,data,i,extra)
   if data~=user.UserId then task.spawn(flight,data,extra.pet) end
   return
  end
+ Motion.reduced=data.settings.Reduced
  d=data plot=i lane=R.lane(i) plotX,z=R.plot(i)
  character=user.Character root=character and character:FindFirstChild("HumanoidRootPart")
  if event=="Reset" then cleanup()
@@ -342,7 +388,7 @@ remote.OnClientEvent:Connect(function(event,data,i,extra)
   director:burst(V(plotX,4,z-8),0xFFE3A6,8) director:ring(V(plotX,4,z-8),0xFFF5BF,2.6) audio.play("Tok",.96+math.random()*.09)
  elseif event=="Placed" or event=="Bought" then
   if event=="Placed" and #d.pens>0 then arrivals[d.pens[#d.pens].id]=now() end
-  cleanup() audio.play("Ping") if extra then notice(extra,3.5) end
+  cleanup() Motion.cheer(character) audio.play("Ping") if extra then notice(extra,3.5) end
  elseif event=="Managed" and menu then show(menu,page) end
 end)
 user.CharacterRemoving:Connect(function() send("Stop") cleanup() root=nil end)
@@ -377,11 +423,11 @@ local function explore(t)
  if near(-47,5,10) and t>nextBell then nextBell=t+20 audio.play("Bell",1,"Ambience") end
  local goal=R.step(d)
  U.cash.Text=R.money(d.cash).."\n+"..R.money(R.rate(d)).."/s"
- U.range.Text="★  RANGE "..d.range
+ U.range.Text="RANGE "..d.range
  local nextZone=R.nextZone(d.range)
  local discovered=0
  for _,species in ipairs(R.species) do if d.index[species] then discovered+=1 end end
- U.collection.Text="★ "..discovered.." / "..#R.species
+ U.collection.Text=discovered.." / "..#R.species
  U.goal.Text=goal~="" and goal or nextZone and string.upper(nextZone[1]).."   •   "..d.range.." / "..nextZone[2] or "SUNSET ISLES   •   UNLOCKED"
  U.progress.Size=UDim2.fromScale(math.clamp(d.catches<2 and (d.carry and .75 or d.catches==0 and .15 or .5) or nextZone and d.range/nextZone[2] or 1,0,1),1)
  local target=V(lane,0,2)
@@ -416,6 +462,7 @@ local function explore(t)
  U.prompt.Visible=action~=nil
 end
 local function aim(t,dt)
+ Motion.pose(character,"Aim",t,d.settings.Reduced)
  if input:IsKeyDown(Enum.KeyCode.W) then zoomBy(dt*42) elseif input:IsKeyDown(Enum.KeyCode.S) then zoomBy(-dt*42) end
  local narrow=math.max(1,cam.ViewportSize.Y/cam.ViewportSize.X)
  local horizontal=(input:IsKeyDown(Enum.KeyCode.D) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
@@ -496,12 +543,17 @@ local function animals(t)
  if t<renderAt then return end
  residents(t)
  renderAt=t+(d.settings.Low and .065 or .035)
- local center=(mode=="Aim" or mode=="Committed") and zoom or 0
+ local center=(mode=="Aim" or mode=="Committed") and zoom or math.max(0,-cam.CFrame.Position.Z)
+ local filming=mode=="Throw"
  for id,a in R.targets do
   local m=moving[id]
   local scenery=d.catches==0 and not a.owner and a.d>=25 and (not a.x or a.id%2==0)
   local show=(available(a,t) or scenery) and a.d>center-35 and a.d<center+(d.settings.Low and 92 or 195)
-  if mode=="Throw" or mode=="Luck" then show=false end
+  if filming then
+   -- Keep the reaction area clear. Only passing herds are needed behind the catch.
+   show=show and not d.settings.Low and not a.x and a.d>center+12 and a.d<center+115
+    and record~=nil and math.abs(a.d-record.z)>24
+  end
   if show then
    if not m then m=A.animal(localWorld,a.s,1) moving[id]=m end
    local pos,r=targetAt(a,t)
@@ -526,7 +578,6 @@ local function draw(dt)
  if not root then return end
  local t=now()
  local elapsed=t-started
- U.toast.Visible=t<noticeUntil
  audio.mix(d.settings,mode,dt,director)
  animals(t)
  if mode=="Explore" then explore(t)
@@ -549,44 +600,21 @@ local function draw(dt)
   U.bar.Size=UDim2.fromScale(nextZ and d.range/nextZ[2] or 1,1)
   U.boost.Text=boost>t and string.format("2×  %.1fs",boost-t) or pad() and "A • 2× SPEED" or "TAP FOR 2× SPEED"
   U.stop.Text=d.range>=9 and "STOP • THROW AGAIN!" or "STOP"
- elseif mode=="Luck" then
-  local spin=tour and 2.4 or record.first and .23 or quick and .58 or 1.04
-  local n=U.roll(record,elapsed/spin,d.settings.Reduced or record.first)
-  if n~=director.tick then director.tick=n audio.play(n==0 and "Bell" or "Tick") end
-  if elapsed>=spin+.27 then
-   U.die.Visible=false U.shade.Visible=false U.chip.Visible=true change("Throw")
-  end
  elseif mode=="Throw" then
-  local u=elapsed
-  if quick then
-   if elapsed<.45 then u=elapsed*2.34/.45
-   elseif elapsed<1 then u=2.34+(elapsed-.45)*1.22/.55
-   elseif elapsed<1.65 then u=3.56+(elapsed-1)*2.76/.65
-   elseif elapsed<2 then u=6.32+(elapsed-1.65)*1.32/.35
-   else u=7.64+(elapsed-2)*2.36 end
-  elseif tour==1 then
-   if elapsed<2.34 then u=elapsed
-   elseif elapsed<4.5 then u=2.34+(elapsed-2.34)*1.22/2.16
-   elseif elapsed<9.5 then u=3.56+(elapsed-4.5)*2.76/5
-   elseif elapsed<11.5 then u=6.32+(elapsed-9.5)*1.32/2
-   else u=7.64+(elapsed-11.5)*2.36/2.9 end
-  elseif tour==2 then
-   if elapsed<.33 then u=elapsed*2.34/.33
-   elseif elapsed<4.73 then u=2.34+(elapsed-.33)*3.98/4.4
-   elseif elapsed<7.13 then u=6.32+(elapsed-4.73)*1.32/2.4
-   else u=7.64+(elapsed-7.13)*2.36/3.3 end
+  local u=filmTime(elapsed)
+  local stage=director:shot(record,u,quick)
+  local phase
+  if tour~=1 then
+   phase=(u-(tour==2 and 2.52 or 2.48))/(tour==2 and .92 or .98)
   end
-  local word,col=director:shot(record,u,quick)
-  U.word.Text=word U.word.TextColor3=A.color(col)
-  if u<3.56 and not record.first then U.chip.Text=(record.demo and "PREVIEW  •  " or "")..(record.perfect and "PERFECT • ×" or "LUCK ×")..record.luck end
-  if u>=3.56 and u<7.64 then
-   U.chip.Text=(record.demo and "PREVIEW  •  " or "")..(record.first and "FIRST CATCH" or (record.perfect and "PERFECT • ×" or "LUCK ×")..record.luck)
-   if u>=6.32 and (record.k>=4 or record.m>1) then
-    U.word.Text=record.m==3 and "RAINBOW CATCH!" or record.m==2 and "GOLD CATCH!" or "RARE CATCH!"
-    U.word.TextColor3=A.color(record.m==3 and 0xDE94FF or 0xFFD84A)
+  local tick=U.present(record,u,phase,d.settings.Reduced,quick,stage)
+  if tick and tick~=director.tick then
+   director.tick=tick
+   if tick==0 or not director.lastTick or t-director.lastTick>.062 then
+    audio.play(tick==0 and "Bell" or "Tick",tick==0 and 1.3 or .88+.5*phase)
+    director.lastTick=t
    end
   end
-  if u>=7.64 then U.word.Text="" U.reward(record,u,d.settings.Reduced) end
   if u>=10 then
    local stage=tour
    cleanup()

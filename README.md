@@ -4,6 +4,28 @@ Open **HatToss.rbxlx** in Roblox Studio and press **Play** (F5). The world and H
 
 The original place, scripts, instructions and old tests are in `legacy/`. The original GLBs, PNGs and mesh utilities remain in `assets/`. The release uses procedural geometry. The isolated Starspin preview script and its fixed rewards are excluded.
 
+## UI and collection controls
+
+Open **Pen** to search by animal, size or finish. Press Enter or leave the field to apply the search. Cycle through All, Pen, Storage and Locked, or choose Top income. Swap shows only animals in the pen. At the Sell stall, check the selected name and lost income before confirming. Changing the selection or filters clears the confirmation.
+
+**Daily** tracks today's three placements. **Index** shows silhouettes until discovery. The first Settings page controls music, sound effects, reduced motion and quick throws. Menus temporarily hide the Roblox chat overlay and restore its prior state on close.
+
+See the Studio previews for the [HUD](VisualCheck/TossHUD.jpg), [hat shop](VisualCheck/TossShop.jpg), [daily tasks](VisualCheck/TossDaily.jpg) and [sale confirmation with test animals](VisualCheck/TossSell.jpg).
+
+The 16 glossy PNGs in `assets/Hud` come from the supplied UI Icon Pack. The shared texture and stud pattern are created locally by `src/Skin.lua`. If editable images are unavailable, labels and gradients remain as a fallback. Verify image permissions in the intended published experience before release.
+
+To replace icons, keep the slot order in `pack-icons.ps1` aligned with `src/Skin.lua`. Run `.\pack-icons.ps1` from the project root on Windows with Node 26, then rebuild. The normal build reads the checked-in compressed RGBA atlas directly.
+
+## Character motion and map
+
+The client samples 18 clips from the supplied Roblox Animations by fwjelaa archive. Both rigs have idle, run, hit reaction and four training variations. R6 adds walk, jump, fall and landing. R15 retains Roblox's airborne motion. The custom reach, windup, wrist release and follow-through use the same timeline as the flying hat. A successful placement or upgrade triggers a short cheer. Reduced motion leaves normal Roblox locomotion in place. [Watch a throw in Studio](VisualCheck/HatToss-Throw.mp4).
+
+`src/Motion.lua` restores the last pose before animation evaluation and applies the new pose before simulation. It supports AnimationConstraint and Motor6D. The compressed tracks ship with the place. To rebuild them with Node 26 and tar, run `node pack-motion.mjs "path/to/Roblox-Animations-by-fwjelaa.zip"`, followed by `node build.mjs`. The packer reads keyframe JSON only.
+
+The map follows the supplied Knife_For_Animals footage at 0:02–0:03 and 0:13. `src/Landmarks.lua` builds a grassy courtyard, a yellow checkered launch strip and 13 color bands along the 550-stud playable lane. The scenery beyond the last target extends the sightline only. Animal tunnels line up with crossing rows. The square stud pattern and sign colors draw on the Stud Simulator theme. A local adaptation of the model kit’s Bear Buddy stands by the hat shop. [Watch the map fly-through](VisualCheck/HatToss-MapPreview.mp4).
+
+To verify in a disposable Studio client, run `tests/motion.lua` after spawn, then `tests/cinema.lua` while idle. The motion test creates temporary R6 and R15 rigs, samples every clip, compares repeated windup poses and checks joint restoration. The cinema test exercises the eight hats and interruption cleanup.
+
 ## How to play
 
 Walk to the yellow line. The Sun Chick is selected on your first visit. The crosshair is a guide. Select an animal directly and use Throw to confirm. Pick a Sun Chick, Cotton Bunny or Dapple Calf. WASD moves the camera. Click an animal to select it, then click Throw or press Enter. On touch, swipe to pan, pinch to zoom and tap to pick before pressing Throw. On controller use the D-pad to select, triggers to zoom and A to confirm. Click another animal to change your selection. Q, Back or B cancels targeting. Skip becomes available after the server commits a result.
@@ -60,7 +82,7 @@ The server saves the pending catch before presentation, periodically saves at ab
 
 ## Starspin Studio Kit
 
-In Hats choose Star Cap and press Starspin! for the ten-second Huge Gold Sun Chick practice throw at ×6. The preview shows +$24/s and leaves the player’s profile untouched. Ordinary catches use the server record. The Star Cap spiral uses the kit’s 1.68-second orbit, 2.34-second release, 2.51-second chase transition, 7.64-second crown and 8.35-second income cue.
+In Hats choose Star Cap and press Starspin! for a 14.5-second Huge Gold Sun Chick practice throw at ×6. The preview shows +$24/s and leaves the player’s profile untouched. Ordinary catches use the server result. The full throw releases at 2.04 seconds, hits at 4.52 seconds and reveals the animal at 11.32 seconds. Quick condenses the sequence to three seconds.
 
 For the original isolated kit scene, open StarspinPreview.rbxlx and press Play. The preview ran to Replay in Studio. Original kit files are under assets/Starspin. Rebuild the separate place with `node assets/Starspin/build.mjs`. This also reads the Starspin audio ID from src/Audio.lua. The copy in assets/audio matches the supplied WAV byte for byte.
 
@@ -91,6 +113,6 @@ Use a disposable Studio copy. Run `tests/collection.lua` on a client for all 144
 
 ### Cinematic showcase
 
-Press Play and choose Hats → Showcase. The 34.2-second sequence follows the supplied gameplay recording with two staged throws, an embroidered luck reel and a tour through all eight hats. The Star Cap catches a Gigantic Gold Moss Stag and the Midnight Topper catches a Gigantic Rainbow Moon Alpaca. Both are local previews. Skip or Q ends the tour. Select individual cards to preview, buy or equip. Turn off Quick in Settings for full-length ordinary catches.
+Press Play and choose Hats → Showcase. The 34.2-second sequence follows the supplied gameplay recording with two staged throws, a luck roll during flight and a tour through all eight hats. The Star Cap catches a Gigantic Gold Moss Stag and the Midnight Topper catches a Gigantic Rainbow Moon Alpaca. Both are local previews. Skip or Q ends the tour. Select individual cards to preview, buy or equip. Turn off Quick in Settings for full-length ordinary catches. The center reel shows the server multiplier on ordinary catches. Nine reels fit on desktop and five on narrow phones. Watch the two staged catches in [the Studio recording](VisualCheck/HatToss-Throw.mp4).
 
-Run `tests/cinema.lua` in a disposable idle Studio client to exercise every hat, the stitched hatbox, rare silhouette, confetti, final socket and cleanup during a cutaway. Check the final soundtrack and hand placement on your preferred avatar before publishing.
+Run `tests/cinema.lua` in a disposable idle Studio client to exercise every hat, the studded hatch egg, rare silhouette, confetti, final socket and cleanup during a cutaway. Check the final soundtrack and hand placement on your preferred avatar before publishing.

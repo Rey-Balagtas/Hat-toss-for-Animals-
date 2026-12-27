@@ -22,8 +22,10 @@ const place = `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi
 ` + item('Workspace', 'Workspace', '', '<bool name="StreamingEnabled">false</bool>') +
   item('Players','Players','',`<int name="MaxPlayersInternal">${capacity}</int>`) +
   item('Lighting', 'Lighting', '', '<token name="Technology">1</token><float name="Brightness">2</float><bool name="GlobalShadows">true</bool><string name="TimeOfDay">14:00:00</string>') +
-  item('ReplicatedStorage', 'ReplicatedStorage', ['Rules','Art','Audio','Director','UI'].map(n=>script('ModuleScript',n,n)).join('')) +
-  item('ServerScriptService','ServerScriptService',script('ModuleScript','Profiles','Profiles') + script('ModuleScript','World','World') + script('Script','Game','Game.server')) +
+  item('ReplicatedStorage', 'ReplicatedStorage', ['Rules','Art','Audio','Motion','Director','Skin','CatchUI','UI'].map(n=>script('ModuleScript',n,n)).join('') +
+    item('ModuleScript','MotionData','',`<ProtectedString name="Source">return "${readFileSync('assets/Motion/Clips.zst').toString('base64')}"</ProtectedString>`) +
+    item('ModuleScript','HudAtlas','',`<ProtectedString name="Source">return "${readFileSync('assets/Hud/Atlas.zst').toString('base64')}"</ProtectedString>`)) +
+  item('ServerScriptService','ServerScriptService',script('ModuleScript','Profiles','Profiles') + script('ModuleScript','Landmarks','Landmarks') + script('ModuleScript','World','World') + script('Script','Game','Game.server')) +
   item('StarterPlayer','StarterPlayer',item('StarterPlayerScripts','StarterPlayerScripts',script('LocalScript','Play','Play.client'))) +
   '</roblox>\n'
 const path = 'HatToss.rbxlx'

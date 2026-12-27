@@ -13,7 +13,7 @@ for h,s in ipairs({6,2,8,6,12,16,17,18}) do
   for _,t in ipairs({0,.42,2.34,2.9,3.58,4.85,6.09,6.75,7.24,7.64,7.84,8.16,9.8}) do
    shot:shot(v,t,false)
    if t==4.85 then
-    assert(shot.props:FindFirstChild("Hatbox") and #shot.cord:GetChildren()==36)
+    assert(shot.props:FindFirstChild("HatchEgg") and #shot.cord:GetChildren()==36)
    end
    if t>=6.75 then assert(not shot.props:FindFirstChild("Stitches")) end
    if t==6.75 then assert(shot.grade.Brightness<0) end
