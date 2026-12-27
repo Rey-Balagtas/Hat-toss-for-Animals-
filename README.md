@@ -1,1 +1,70 @@
-# Hat toss for Animals
+# Hat Throw for Animals!
+
+Open **HatToss.rbxlx** in Roblox Studio and press **Play** (F5). The world and HUD appear when the server and client run. The edit viewport starts empty. Studio uses memory for the current server only. The game requires no uploaded models, plugin or external code.
+
+The original place, scripts, instructions and old tests are in `legacy/`. The original GLBs, PNGs and mesh utilities remain in `assets/`. The release uses procedural geometry. The isolated Starspin preview script and its fixed rewards are excluded.
+
+## How to play
+
+Walk to the yellow line. Pick a Sun Chick, Cotton Bunny or Dapple Calf. WASD moves the camera. Click an animal to select it, then click Throw or press Enter. On touch, swipe to pan, pinch to zoom and tap to pick before pressing Throw. On controller use the D-pad to select, triggers to zoom and A to confirm. Click another animal to change your selection. Q, Back or B cancels targeting. Skip becomes available after the server commits a result.
+
+Follow the arrows to your own green gate. Use E, the on-screen action or X to place your animal. Buy Wood for $1 at the yellow stand and step into the blue training ring. Tap, click or press A for a short 2× speed boost. Stop after five hits to reach Range 9. Return to the line to select a bunny or chick. Only placed animals earn.
+
+Manage animals at your gate. Use the left stall for purchases and the right stall for sales. Use Settings to toggle music, effects, reduced motion or Quick. Turn Quick off for Full. The second settings page has odds, low effects and a replay of the most recent catch this session. Hat previews and replays only change local presentation.
+
+## Release map
+
+| File | Studio location | Purpose |
+| --- | --- | --- |
+| src/Rules.lua | ReplicatedStorage/Rules | Prices, species, routes, odds, tutorial and range |
+| src/Art.lua | ReplicatedStorage/Art | Procedural hats, wearables, animal models and sockets |
+| src/Audio.lua | ReplicatedStorage/Audio | Audio IDs, groups, mixing and cleanup |
+| src/Director.lua | ReplicatedStorage/Director | Entry, training, growth, orbit, camera and recovery |
+| src/UI.lua | ReplicatedStorage/UI | HUD, picker, menu viewports, training and reveal |
+| src/Profiles.lua | ServerScriptService/Profiles | Version 2 saves, migration, leases and offline settlement |
+| src/World.lua | ServerScriptService/World | Plaza, plots, residents, valley, caves, shops and boards |
+| src/Game.server.lua | ServerScriptService/Game | Validation, claims, training, money, roster and purchases |
+| src/Play.client.lua | StarterPlayer/StarterPlayerScripts/Play | Controls, modes, field visuals, prompts and menus |
+
+Runtime objects include Workspace/HatThrowWorld with Plaza, Plots and AnimalField, ReplicatedStorage/Toss, PlayerGui/HatThrowUI, client LocalAnimals and transient LocalShot. Lighting uses brightness 2 and global shadows. Streaming is disabled. The local place has MaxPlayers 6, six server admission slots, three pens per side, six centered lanes and six personal tutorial targets. Each pen still starts with eight animal slots. Roblox confirmed serverSize 6 for place 72520588387049. Audio changes were saved to Roblox Studio version 3. Publish the saved version to update live servers.
+
+Build with Node using `node build.mjs`. Use `node build.mjs --check` for an exact source comparison. Close the disk place before rebuilding to prevent stale Studio edits from overwriting the build.
+
+## Persistence and tuning
+
+The existing HatToss_Zoo_v1 store and user_<id> keys are retained for published servers. Version 2 adds carried records, the new economy, settings and daily progress. Migration retains a legacy snapshot, cash, old animal names and income. Old unsupported shapes, sizes, finishes and hats are mapped into the new roster. Older clients do not understand version 2. Test on a separate unpublished copy or staging experience with synthetic records before a production rollout. Studio bypasses live data stores.
+
+The server saves the pending catch before presentation, periodically saves at about 55 seconds and saves on exit and shutdown. Storage holds 30 and pen capacity increases from 8 to 16 by twos. Offline earnings use 25% of the placed rate for at most eight hours. Prices and thresholds are editable in Rules.
+
+## Starspin Studio Kit
+
+In Hats choose Star Cap and press Starspin! for the ten-second Huge Gold Sun Chick practice throw at ×6. The preview shows +$24/s and leaves the player’s profile untouched. Ordinary catches use the server record. The Star Cap spiral uses the kit’s 1.68-second orbit, 2.34-second release, 2.51-second chase transition, 7.64-second crown and 8.35-second income cue.
+
+For the original isolated kit scene, open StarspinPreview.rbxlx and press Play. The preview ran to Replay in Studio. Original kit files are under assets/Starspin. Rebuild the separate place with `node assets/Starspin/build.mjs`. This also reads the Starspin audio ID from src/Audio.lua. The copy in assets/audio matches the supplied WAV byte for byte.
+
+## Audio
+
+All 17 WAV files in `assets/audio/` were uploaded to the personal owner and wired into Audio.lua. Studio loaded all 17 and played the lobby loop. Rebuild after editing. Empty entries are silent. Music, Effects and Ambience use separate SoundGroups. The supplied Starspin.wav is reserved for a full matching Star Cap Huge Gold chick sequence. The other cues cover variable timing. Run `node assets/score.mjs` to regenerate the 116 BPM lobby, thinner aim loop and 14 individual cues. It leaves the supplied mix intact.
+
+## Verification
+
+- Studio Play with scripted inputs and direct UI interactions completed the first two catches. The first chick earned $3/s, Wood cost $1, five hits reached Range 9 and Stop held it. The selected Cotton Bunny raised the combined rate to $7/s on the manual run. A separate run exercised Skip and placement.
+- The Studio iPhone 7 landscape simulation exercised focus, touch confirmation, reveal, placement, purchase and training. Xbox simulation checked 1920 × 1080 layout with keyboard and mouse input. A physical gamepad, portrait devices and sustained low-end hardware performance remain unverified.
+- `tests/economy.lua` runs in Studio Edit with a mock store. Passed the $24/s and 1 in 73 example, first gift, session exclusion, pending reconnect, lost replies, save outage, migration, offline cap and $21,600 one-hour payout. Production DataStores were not touched.
+- `tests/loop.lua` temporarily replaces Play on a disposable test copy. It checks duplicate requests, the tutorial, training stop and a second catch. `tests/roster.lua` uses a temporary fixture with $50,000, Range 9, Wood, eight $3/s pets with string IDs 1–8 and carried ID 9. Passed storage, swap, lock, sale protection, duplicate sale, visitor rejection and one 8 → 10 expansion.
+- `tests/director.lua` runs on a spawned idle Studio client. Twenty accelerated timelines exercised Normal Plain, Huge Gold and Gigantic Rainbow, growth labels, socket alignment, shot cleanup, camera mode and FOV. Of 1,300 sampled orbit and payoff cap positions, zero were off screen or obstructed. These are sampled projections, not an exhaustive clipping, memory or event-handler audit. The live first throw also passed 294 sampled frames after a ledge camera correction.
+- `tests/fullSession.lua` ran six full simulated clients with the game scripts. All six completed the first cinematic and placement. Studio reported a cap of 6, six occupied plots and $18/s combined.
+- `tests/multiplayer.lua` is a Studio edit-mode plugin test harness. It temporarily replaces scripts on a test copy, uses StudioTestService with six simulated clients and restores the originals. The race produced one winner, five retries and one pending record. Cross-plot actions were rejected.
+
+### Two-player manual check
+
+1. In a test copy use Server & Clients with two clients. Complete the chick tutorial independently and train both players to Range 9.
+2. Enter both lanes and select the same ordinary chick in quick succession. Expect a single catch and a refreshed picker for the other player. Verify independent cameras, then let the other player target a replacement.
+3. Try each other's purchase pad, training ring, placement and roster actions. Only the owner's controls should work. Revisit each home gate and compare the income signs with the HUD.
+4. Reset while carrying and place once. Test reconnect and offline settlement against isolated staging data before release.
+
+### Cinematic showcase
+
+Press Play and choose Hats → Showcase. The 34.2-second sequence follows the supplied gameplay recording with two staged throws, an embroidered luck reel and a tour through the five hats. The Star Cap catches a Gigantic Gold Moss Stag and the Midnight Topper catches a Gigantic Rainbow Moon Alpaca. Both are local previews. Skip or Q ends the tour. Select individual cards to preview, buy or equip. Turn off Quick in Settings for full-length ordinary catches.
+
+Run `tests/cinema.lua` in a disposable idle Studio client to exercise every hat, the stitched hatbox, rare silhouette, confetti, final socket and cleanup during a cutaway. Check the final soundtrack and hand placement on your preferred avatar before publishing.

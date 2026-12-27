@@ -1,0 +1,2171 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4">
+<External>null</External><External>nil</External>
+<Item class="Workspace" referent="RBX1">
+<Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties>
+</Item>
+<Item class="Players" referent="RBX2">
+<Properties><string name="Name">Players</string><int name="MaxPlayersInternal">6</int></Properties>
+</Item>
+<Item class="Lighting" referent="RBX3">
+<Properties><string name="Name">Lighting</string><token name="Technology">1</token><float name="Brightness">2</float><bool name="GlobalShadows">true</bool><string name="TimeOfDay">14:00:00</string></Properties>
+</Item>
+<Item class="ReplicatedStorage" referent="RBX9">
+<Properties><string name="Name">ReplicatedStorage</string></Properties>
+<Item class="ModuleScript" referent="RBX4">
+<Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[local R={players=6,storage=30,limit=16,period=.95}
+R.hats={
+ {"Star Cap",0,"STARSPIN!",0x43FBFF,0xF6303E},
+ {"Straw Skimmer",250,"SUN SKIP!",0x94EF58,0xFFD259},
+ {"Bucket Hat",1500,"SPLASH LOOP!",0x56DBFF,0x20A1ED},
+ {"Cowboy Hat",9000,"BRIM LASSO!",0xFFD844,0xAD5929},
+ {"Midnight Topper",45000,"GRAND FINALE!",0xE38BFF,0x382568}
+}
+R.training={{"Wood",1,1,0xB96730},{"Copper",350,2,0xEB784D},{"Steel",3500,4,0x8299B6},{"Crystal",28000,8,0x46F7FF}}
+R.zones={{"Meadow",4,10,0x99E354},{"Oakwood Forest",27,84,0x4CBE61},{"Frost Ridge",65,198,0xB0F1FF},{"Cloud Canyon",120,362,0xCBAFFF}}
+R.species={"Sun Chick","Cotton Bunny","Dapple Calf","Acorn Pup","Red Fox","Moss Stag","Snow Puff","Ice Penguin","Polar Cub","Sky Lamb","Star Crane","Moon Alpaca"}
+R.base={2,4,8,12,20,34,50,80,135,190,280,450}
+R.sizes={{"Normal",1,1,0xFFFFFF},{"Big",1.5,1.3,0x94FF54},{"Large",2,1.64,0x39EDFF},{"Huge",3,2.06,0xCD69FF},{"Massive",5,2.48,0xFF9C39},{"Gigantic",8,3,0xFF49AC}}
+R.finishes={{"Plain",1},{"Gold",4},{"Rainbow",10}}
+R.luck={50,25,14,7,3,1}
+R.sizeWeights={70,18,8,3,.9,.1}
+R.finishWeights={96,3.8,.2}
+function R.money(n)
+ for i,u in ipairs({"T","B","M","K"}) do
+  local k=1000^(5-i)
+  if n>=k then return "$"..string.format("%.2f",n/k):gsub("%.?0+$","")..u end
+ end
+ return "$"..math.floor(n)
+end
+function R.range(r) return 8+3*r end
+function R.price(slots) return 21400*2^math.floor((slots-8)/2) end
+function R.nextZone(r)
+ for _,z in ipairs(R.zones) do if r<z[2] then return z end end
+end
+function R.plot(i)
+ local side=i%2==1 and -1 or 1
+ return side,22+math.floor((i-1)/2)*26
+end
+function R.lane(i) return (i-(R.players+1)/2)*5 end
+R.targets={}
+local function target(s,x,d,owner)
+ table.insert(R.targets,{s=s,x=x,d=d,owner=owner,id=#R.targets+1})
+end
+for i=1,R.players do target(1,R.lane(i),14,i) end
+for s,d in ipairs({15,27,48,85,112,150,200,248,304,364,396,429}) do
+ for j=-2,2 do target(s,10*j,d) end
+end
+for j,d in ipairs({13,26,44,61,76,94,107,128,145,166,185,208,225,243,266,284,308,332,350,369,391,409,428}) do
+ for k=1,3 do target((d<84 and 0 or d<198 and 3 or d<362 and 6 or 9)+k,nil,d) end
+end
+-- Keep the existing shared field IDs stable. Each beginner sees their own trio.
+for i=1,R.players do
+ target(2,R.lane(i)-8,13,i)
+ target(3,R.lane(i)+8,13,i)
+end
+function R.position(a,t)
+ if a.x then return a.x+math.sin(t+a.id)*1.25,a.d+math.cos(t*.7+a.id)*.8 end
+ local f=(t*.035+a.id/3+math.floor(a.id/3)*.134)%1
+ return (f-.5)*100*(a.id%2==0 and 1 or -1),a.d+math.sin(f*12+a.id)*2
+end
+function R.required(a,x,d,lane)
+ return math.max(R.zones[math.ceil(a.s/3)][2],math.ceil((math.sqrt((x-lane)^2+d*d)-8)/3))
+end
+function R.weights(base,l)
+ local w,total={},0
+ for i,b in ipairs(base) do w[i]=b*(i==1 and 1 or l) total+=w[i] end
+ for i,b in ipairs(w) do w[i]=b/total end
+ return w
+end
+local function pick(w)
+ local x=math.random()
+ for i,b in ipairs(w) do x-=b if x<0 then return i end end
+ return #w
+end
+function R.reward(s,h,first,roll)
+ local l=first and 1 or pick(R.weights(R.luck,1))
+ if roll then l=roll[1] end
+ local sizes,fin=R.weights(R.sizeWeights,l),R.weights(R.finishWeights,l)
+ local k=first and 2 or roll and roll[2] or pick(sizes)
+ local m=first and 1 or roll and roll[3] or pick(fin)
+ local p={name=R.species[s],s=s,h=h,k=k,m=m,luck=l,income=R.base[s]*R.sizes[k][2]*R.finishes[m][2],first=first}
+ if not first then p.odds=math.floor(.5+1/(sizes[k]*fin[m])) end
+ return p
+end
+function R.title(p) return R.sizes[p.k][1].." "..R.finishes[p.m][1].." "..p.name end
+function R.rate(d)
+ local n=0
+ for _,p in ipairs(d.pens) do n+=p.income end
+ return n
+end
+function R.step(d)
+ if d.carry then return "PLACE YOUR "..string.upper(d.carry.name).."!" end
+ if d.catches==0 then return "CATCH YOUR FIRST ANIMAL!" end
+ if d.gym==0 then return "BUY WOOD • $1" end
+ if d.range<9 then return "TRAIN YOUR THROW!" end
+ if d.catches==1 then return "THROW AGAIN!" end
+ return ""
+end
+return R
+]]></ProtectedString></Properties>
+</Item>
+<Item class="ModuleScript" referent="RBX5">
+<Properties><string name="Name">Art</string><ProtectedString name="Source"><![CDATA[local R=require(script.Parent.Rules)
+
+local A={}
+local V,CF=Vector3.new,CFrame.new
+local dark,cream,gold=0x233044,0xFFF4D5,0xFFCC39
+function A.color(n)
+ return Color3.fromRGB(math.floor(n/65536)%256,math.floor(n/256)%256,n%256)
+end
+function A.model(parent,name)
+ local m=Instance.new("Model")
+ m.Name=name
+ m.WorldPivot=CF()
+ m.Parent=parent
+ return m
+end
+function A.block(m,size,pos,c,solid,neon)
+ local p=Instance.new("Part")
+ p.Anchored=true
+ p.CanCollide=solid==true
+ p.CanTouch=false
+ p.CanQuery=solid==true
+ p.Size=size
+ p.Position=pos
+ p.Color=A.color(c)
+ p.Material=neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+ p.TopSurface=Enum.SurfaceType.Smooth
+ p.BottomSurface=Enum.SurfaceType.Smooth
+ p.Parent=m
+ return p
+end
+function A.label(part,text,height,width,dist)
+ local b=Instance.new("BillboardGui")
+ b.Size=UDim2.fromOffset(width or 180,46)
+ b.StudsOffsetWorldSpace=V(0,height,0)
+ b.MaxDistance=dist or 70
+ b.AlwaysOnTop=true
+ b.Parent=part
+ local l=Instance.new("TextLabel")
+ l.Size=UDim2.fromScale(1,1)
+ l.BackgroundTransparency=1
+ l.TextColor3=A.color(cream)
+ l.TextStrokeTransparency=0.12
+ l.TextStrokeColor3=A.color(dark)
+ l.Font=Enum.Font.GothamBold
+ l.TextSize=15
+ l.Text=text
+ l.Parent=b
+ return l
+end
+
+function A.disc(m,pos,r,h,col,face,glow)
+ local p=A.block(m,V(h,r*2,r*2),pos,col,false,glow)
+ p.Shape=Enum.PartType.Cylinder
+ p.CFrame=CF(pos)*(face and CFrame.Angles(0,math.pi/2,0) or CFrame.Angles(0,0,math.pi/2))
+ return p
+end
+function A.ball(m,pos,size,c)
+ local p=A.block(m,size,pos,c)
+ p.Shape=Enum.PartType.Ball
+ return p
+end
+function A.hat(parent,h,scale,stitch)
+ local m=A.model(parent,R.hats[h][1])
+ local c=R.hats[h][5]
+ local edge=stitch and 0xFF79CC or gold
+ local function band(y,r,b,col) return A.disc(m,V(0,y,0),r,b,col) end
+ if h==1 then
+  A.ball(m,V(0,.24,0),V(1.94,1.18,1.88),c)
+  band(.12,.965,.28,c)
+  band(-.015,.95,.066,dark)
+  for j=0,5 do
+   local axis=CFrame.Angles(0,j*math.pi/3,0)
+   for n=1,4 do
+    local t=n*.33
+    local p=A.block(m,V(.024,.026,.18),V(),edge)
+    p.CFrame=axis*CF(0,.25+.59*math.cos(t),.97*math.sin(t))*CFrame.Angles(t*.68,0,0)
+   end
+  end
+  for j=-4,4 do
+   local x=j*.2
+   for layer=0,1 do
+    local p=A.block(m,V(.22,.075,1-x*x*.58),V(x,.09-x*x*.19-layer*.067,1.06-x*x*.18),layer==0 and c or dark)
+    p.CFrame*=CFrame.Angles(.1,0,-x*.35)
+   end
+  end
+  band(.84,.13,.085,edge)
+  A.disc(m,V(0,.4,.925),.32,.07,dark,true)
+  for j=0,4 do
+   local p=A.block(m,V(.103,.22,.04),V(),edge)
+   p.CFrame=CF(0,.4,.98)*CFrame.Angles(0,0,j*math.pi*.4)*CF(0,.11,0)
+  end
+ else
+  band(.04,({0,1.58,1.22,1.54,1.26})[h],.15,c)
+  band(h==5 and .71 or .43,.9,h==5 and 1.46 or .86,c)
+  band(.28,.92,.19,h==2 and 0xF44343 or edge)
+  if h==3 then band(.15,1.09,.2,c) band(.85,.84,.08,cream) end
+  if h==4 then
+   for _,i in ipairs({-1,1}) do
+    local b=A.block(m,V(.45,.14,1.68),V(i*1.36,.23,0),c)
+    b.CFrame*=CFrame.Angles(0,0,i*.78)
+   end
+  end
+  if h==5 then band(1.44,.95,.1,edge) end
+ end
+ m:ScaleTo(scale or 1)
+ return m
+end
+function A.attach(character,m,part,offset)
+ m:PivotTo(part.CFrame*offset)
+ for _,p in m:GetDescendants() do
+  if p:IsA("BasePart") then
+   p.Massless=true
+   local w=Instance.new("WeldConstraint")
+   w.Part0=part w.Part1=p w.Parent=p
+   p.Anchored=false
+  end
+ end
+ m.Parent=character
+end
+function A.wear(char,d)
+ local old=char:FindFirstChild("TossHat")
+ if old then old:Destroy() end
+ local head=char:FindFirstChild("Head")
+ if not head then return end
+ local hat=A.hat(nil,d.h,1.04,d.stitch)
+ hat.Name="TossHat"
+ local a=head:FindFirstChild("StarCapSocket") or Instance.new("Attachment",head)
+ a.Name="StarCapSocket" a.CFrame=CF(0,head.Size.Y*.46,0)*CFrame.Angles(0,math.pi,0)
+ A.attach(char,hat,head,a.CFrame)
+end
+local coats={0xFFDE49,0xFFF5EC,0xFFF3D0,0xB57349,0xFF7634,0xA55B38,0xDAF9FF,0x22456D,0xFFFBF2,0xFFEBFF,0xEBFDFF,0xCAB3FF}
+function A.finish(m,kind)
+ for _,p in m:GetChildren() do
+  if p:IsA("BasePart") and (p.Name=="Coat" or p.Name=="Head" or p.Name=="Wing") then
+   p.Color=kind==2 and A.color(0xFFC436) or Color3.fromHSV((p.Position.Y*.18+p.Position.X*.09)%1,.7,1)
+   p.Material=kind==2 and Enum.Material.Metal or Enum.Material.SmoothPlastic
+  end
+ end
+end
+function A.animal(parent,s,scale,pet)
+ local m=A.model(parent,R.species[s])
+ local c=coats[s]
+ local bird=s==1 or s==8 or s==11
+ local y=s>=11 and 3.2 or bird and 1.57 or 2
+ local function piece(x,b,z,w,h,d,col,name)
+  local p=A.block(m,V(w,h,d),V(x,b,z),col)
+  p.Name=name or (col==c and "Coat" or "Detail")
+  return p
+ end
+ local head=piece(0,y,0,2.23,1.89,1.9,c,"Head")
+ local socket=Instance.new("Attachment",head)
+ socket.Name="HatSocket" socket.CFrame=CF(0,.95,0)*CFrame.Angles(0,0,.105)
+ if not bird or s==11 then
+  piece(0,1.34,-1.16,1.92,1.47,2.16,c)
+  piece(0,y*.68,-.34,.96,y*.68,.93,c)
+  piece(0,1.68,-2.3,.66,.66,.76,cream)
+ elseif s==8 then piece(0,1,0,1.9,1.44,2,cream) end
+ if s==5 then piece(0,2,-2.48,.85,1.45,.82,c).CFrame*=CFrame.Angles(-.48,0,0) end
+ if s==1 and not pet then piece(0,y+1,0,.32,.45,.42,0xFFA72C,"Tuft") end
+ for _,i in ipairs({-1,1}) do
+  local x=.53*i
+  piece(x,y+.09,.968,.25,.34,.09,dark,"Eye")
+  piece(x-.04,y+.17,1.02,.088,.089,.03,0xFFFFFF,"Glint")
+  piece(x*1.4,y-.2,.971,.3,.115,.05,0xFF8D84)
+  piece(x,.36,.07,.57,.72,.78,bird and 0xFF931A or dark,"Foot")
+  if bird then
+   piece(i*1.18,y-.28,-.08,.44,.98,1.21,s==1 and 0xFFBC2F or c,"Wing")
+  else
+   piece(x,.36,-1.8,.54,.72,.58,dark)
+   local ear=s==2 and 1.99 or s==4 and 1.12 or .69
+   local b=y+(s==4 and .03 or .88)
+   piece(i*1.05,b,-.31,.55,ear,.53,c).CFrame*=CFrame.Angles(0,0,-i*.21)
+   if s==2 then piece(i*1.16,b+.53,-.03,.23,.81,.06,0xFFB0CA) end
+   if s==3 then piece(i*.98,1.42,-1.45,.12,.8,.76,dark) piece(i*.73,y+.69,.95,.65,.48,.08,dark) end
+   if s==6 then piece(i*1.25,y+1.28,-.46,.24,1.73,.25,cream) piece(i*1.46,y+1.58,-.46,.65,.2,.24,cream) end
+   if s==7 or s==10 or s==9 then A.ball(m,V(i*.99,y+.83,-.3),V(.88,.88,.88),c) end
+   if s==10 or s==7 then A.ball(m,V(i*.64,1.59,-1.44),V(1.6,1.92,2.13),cream) end
+  end
+ end
+ piece(0,y-.27,1.12,bird and .6 or .89,.42,s==11 and 1.37 or .45,bird and 0xFF9123 or cream)
+ if not bird then piece(0,y-.15,1.37,.3,.17,.09,dark) end
+ if pet then
+  if pet.m>1 then A.finish(m,pet.m) end
+  A.hat(m,pet.h,.96,pet.stitch):PivotTo(socket.WorldCFrame)
+ end
+ m:ScaleTo(scale or 1)
+ return m
+end
+return A
+]]></ProtectedString></Properties>
+</Item>
+<Item class="ModuleScript" referent="RBX6">
+<Properties><string name="Name">Audio</string><ProtectedString name="Source"><![CDATA[local service=game:GetService("SoundService")
+local ids={Lobby="103500676538845",Aim="75277143318659",Starspin="120601649677677",Grip="103884295912960",Wind="77204363630118",Release="115037671140082",Pop="84467672906039",Crown="71960463731743",Ping="111490582663441",Tick="99908230233947",Tok="101369319274477",Zip="129702437335159",Puff="92113479059864",Bird="82630922341950",Bell="90027509517291",Step="131918548981778",Flight="127168244200553"}
+local Audio={}
+local groups={}
+for _,n in ipairs({"Music","Effects","Ambience"}) do
+ local g=Instance.new("SoundGroup",service) g.Name=n groups[n]=g
+end
+local active={}
+function Audio.play(key,pitch,group,loop)
+ if not ids[key] or ids[key]=="" then return end
+ local s=Instance.new("Sound")
+ s.SoundId="rbxassetid://"..ids[key]
+ s.PlaybackSpeed=pitch or 1 s.SoundGroup=groups[group or "Effects"]
+ s.Looped=loop or false s.Name=key s.Parent=service
+ s:Play()
+ if not loop then
+  if #active>=8 then table.remove(active,1):Destroy() end
+  table.insert(active,s)
+  game:GetService("Debris"):AddItem(s,12)
+ end
+ return s
+end
+local lobby=Audio.play("Lobby",1,"Music",true)
+local aim=Audio.play("Aim",1,"Music",true)
+function Audio.mix(settings,mode,dt,shot)
+ groups.Music.Volume=settings.Music and .55 or 0
+ groups.Effects.Volume=settings.SFX and .72 or 0
+ groups.Ambience.Volume=settings.SFX and .37 or 0
+ for _,s in pairs({lobby,aim}) do
+  local target=(s==aim and mode=="Aim" or s==lobby and mode~="Aim" and mode~="Throw") and .56 or 0
+  if mode=="Throw" and shot and not shot.mix and s==lobby then
+   local t=shot.prev or 0
+   if t>=7.64 then target=.44
+   elseif t>=6.32 then target=0
+   elseif t>=2.15 and t<=2.85 then target=.08
+   else target=.26 end
+  end
+  s.Volume+=(target-s.Volume)*math.min(1,dt*(mode=="Throw" and 12 or 5))
+ end
+end
+function Audio.clear()
+ for _,s in ipairs(active) do s:Destroy() end
+ table.clear(active)
+end
+return Audio
+]]></ProtectedString></Properties>
+</Item>
+<Item class="ModuleScript" referent="RBX7">
+<Properties><string name="Name">Director</string><ProtectedString name="Source"><![CDATA[local R=require(script.Parent.Rules)
+local A=require(script.Parent.Art)
+local audio=require(script.Parent.Audio)
+local V,F,B=Vector3.new,CFrame.new,CFrame.Angles
+local sin,cos,pi=math.sin,math.cos,math.pi
+local function ramp(a,b,t) return math.clamp((t-a)/(b-a),0,1) end
+local function ease(u) return u*u*(3-2*u) end
+local function bez(a,b,c,d,u)
+ local q=1-u
+ return a*q^3+b*(3*u*q*q)+c*(3*u*u*q)+d*u^3
+end
+local D={}
+D.__index=D
+local function hide(o,hidden)
+ if not o then return end
+ for _,p in o:GetDescendants() do
+  if p:IsA("BasePart") then p.LocalTransparencyModifier=hidden and 1 or 0 end
+ end
+end
+function D.new(char,settings)
+ local self=setmetatable({char=char,settings=settings,cam=workspace.CurrentCamera,parts={},props=A.model(workspace,"LocalShot")},D)
+ self.root=char.HumanoidRootPart
+ self.origin=self.root.CFrame
+ self.fov=self.cam.FieldOfView self.subject=self.cam.CameraSubject self.mode=self.cam.CameraType
+ for _,j in char:GetDescendants() do
+  if j:IsA("Motor6D") then self.parts[j]=j.C0 end
+ end
+ return self
+end
+function D:close()
+ if self.grade then self.grade:Destroy() end
+ self.props:Destroy()
+ hide(self.char:FindFirstChild("TossHat"),false)
+ hide(self.char:FindFirstChild("Carried"),false)
+ if self.entry and self.root.Parent then self.root.CFrame=self.origin end
+ for j,o in pairs(self.parts) do if j.Parent then j.C0=o end end
+ if self.dummy and self.dummy.Parent then self.dummy:PivotTo(self.base) end
+ self.cam.CameraType=self.mode self.cam.FieldOfView=self.fov
+ if self.subject and self.subject.Parent then self.cam.CameraSubject=self.subject end
+ audio.clear()
+end
+function D:look(pos,target,fov)
+ self.cam.CameraType=Enum.CameraType.Scriptable
+ self.cam.FieldOfView=fov
+ self.cam.CFrame=CFrame.lookAt(pos,target)
+ self.cam.Focus=F(target)
+end
+function D:pose(arm,twist,bend)
+ for j,o in pairs(self.parts) do
+  local n=j.Name:gsub(" ","")
+  if n=="RightShoulder" then j.C0=o*B(arm,0,-twist*.5)
+  elseif n=="LeftShoulder" then j.C0=o*B(math.abs(twist)*2,0,.2)
+  elseif n=="RightElbow" then j.C0=o*B(math.max(arm,0)*.39,0,0)
+  elseif n=="Waist" or n=="RootJoint" then j.C0=o*B(-bend,twist,0)
+  elseif n:find("Knee") then j.C0=o*B(-bend,0,0) end
+ end
+end
+function D:ring(pos,col,size)
+ if self.settings.Reduced or self.settings.Low then return end
+ for j=1,16 do
+  local p=A.block(self.props,V(.55,.09,.12),pos,col,false,true)
+  local axis=F(pos)*B(0,j*pi/8,0)
+  p.CFrame=axis*F(0,0,.45)
+  game:GetService("TweenService"):Create(p,TweenInfo.new(.44),{CFrame=axis*F(0,.12,size),Transparency=1}):Play()
+  game.Debris:AddItem(p,.5)
+ end
+end
+function D:burst(pos,col,count)
+ if self.settings.Low or self.settings.Reduced then return end
+ for j=1,count do
+  local a=j*2.4
+  local p=A.block(self.props,V(.16,.27,.08),pos,col,false,true)
+  local dir=V(math.cos(a)*3,1+j%4,math.sin(a)*3)
+  game:GetService("TweenService"):Create(p,TweenInfo.new(.56),{CFrame=F(pos+dir)*B(a,0,a),Transparency=1}):Play()
+  game:GetService("Debris"):AddItem(p,.6)
+ end
+end
+function D:flip(t)
+ local u=ease(ramp(.08,.83,t))
+ self.entry=true
+ local base=self.origin
+ self.root.CFrame=base*F(0,3.4*sin(u*pi)-.38*sin(pi*ramp(.83,1.15,t)),0)*B(-2*pi*u,0,0)
+ self:pose(2.3,.1,sin(u*pi)*.85)
+ if t>.82 and not self.landed then
+  self.landed=true self:ring(base.Position-V(0,3,0),0xFFF4CE,4) audio.play("Puff")
+ end
+ local k=ease(ramp(.78,1.15,t))
+ self:look(base.Position+V(5,-2,5):Lerp(V(0,31,15),k),base.Position+V(0,1,-15*k),53)
+ if t>=1.15 then self.entry=false self.root.CFrame=base self:pose(0,0,0) end
+end
+function D:cap(h,stitch)
+ if self.hat then return end
+ hide(self.char:FindFirstChild("TossHat"),true)
+ self.hat=A.hat(self.props,h,1.04,stitch)
+ local part=self.hat:FindFirstChildWhichIsA("BasePart")
+ if not self.settings.Reduced and not self.settings.Low then
+  for i=-1,1 do
+   local a=Instance.new("Attachment",part)
+   local b=Instance.new("Attachment",part)
+   a.Position=V(i*.57,.13,1) b.Position=a.Position+V(.14,0,0)
+   local tr=Instance.new("Trail",part)
+   tr.Attachment0=a tr.Attachment1=b tr.Lifetime=.115 tr.LightEmission=1 tr.MinLength=.05 tr.FaceCamera=true
+   tr.Color=ColorSequence.new(A.color(i==0 and R.hats[h][4] or i==1 and 0xFFFFFF or 0xFFCE39))
+   tr.WidthScale=NumberSequence.new(1,0)
+  end
+ end
+end
+function D:train(t,d,dummy)
+ self:cap(d.h,d.stitch)
+ if not dummy then return end
+ if self.dummy~=dummy then self.dummy=dummy self.base=dummy:GetPivot() end
+ local start=self.char.Head.CFrame*F(0,.48,0)*B(0,pi,0)
+ local goal=self.base*F(0,3.84,.78)
+ local u=t<.45 and ease(ramp(.17,.45,t)) or 1-ease(ramp(.54,.94,t))
+ self:pose(2.35-1.16*u,.41-u*.84,.17)
+ if not self.settings.Reduced then
+  local mid=start.Position:Lerp(goal.Position,.5)
+  self:look(mid+V(0,3.2,13)*math.max(1,self.cam.ViewportSize.Y/self.cam.ViewportSize.X),mid,50)
+ end
+ self.hat:PivotTo(start:Lerp(goal,u)*F(0,sin(u*pi)*1.21,0)*B(0,u*4*pi,.21*sin(u*pi)))
+ dummy:PivotTo(self.base*B(-.21*sin(pi*ramp(.45,.86,t)),0,0))
+ if t<.16 and not self.swish then self.swish=true audio.play("Release") end
+ if t>.6 and self.swish then self.swish=false audio.play("Zip") end
+end
+-- The bundle, silhouette and crown share a clock so skipping never leaves a tween running.
+function D:reveal(v,t,dest,scale,quick)
+ local rare=v.m>1 or v.k>=4
+ local accent=v.m==3 and 0xCE76FF or v.m==2 and 0xFFD248 or R.hats[v.h][4]
+ local center=dest+V(0,(v.s>=11 and 2.2 or 1.65)*scale,0)
+ local reduced=self.settings.Reduced
+ local full=not (reduced or self.settings.Low)
+ local veil=rare and not quick and ease(ramp(6.05,6.68,t))*(1-ease(ramp(7.6,7.86,t))) or 0
+ if veil>0 or self.grade then
+  if not self.grade then
+   self.grade=Instance.new("ColorCorrectionEffect")
+   self.grade.Name="CrownFade"
+   self.grade.Parent=self.cam
+   self.outline=Instance.new("Highlight",self.props)
+   self.outline.Adornee=self.pet
+   self.outline.FillColor=A.color(0x100E29)
+   self.outline.OutlineColor=A.color(accent)
+  end
+  self.grade.Brightness=-veil*(reduced and .1 or .74)
+  self.grade.Saturation=-veil*.56
+  self.grade.Contrast=veil*.44
+  self.outline.FillTransparency=1-veil*(reduced and .2 or .97)
+  self.outline.OutlineTransparency=1-veil
+ end
+ if not full then return end
+ local wrap=ease(ramp(3.56,4.12,t))*(1-ease(ramp(6.21,6.62,t)))
+ if wrap>0 then
+  if not self.box then
+   self.box=A.model(self.props,"Hatbox")
+   A.disc(self.box,V(),1.76,2.95,R.hats[v.h][5])
+   for j=-2,2 do
+    A.disc(self.box,V(0,j*.46,0),1.79,.13,accent,false,true)
+   end
+   local halo=A.ball(self.box,V(),V(4.15,4.15,4.15),accent)
+   halo.Material=Enum.Material.Neon halo.Transparency=.77
+   A.disc(self.box,V(0,1.32,0),1.87,.44,R.hats[v.h][4])
+   A.disc(self.box,V(0,-1.32,0),1.79,.18,0xFFF1AE)
+   for j=1,18 do
+    local p=A.block(self.box,V(.35,.08,.08),V(),0xFFF4A2,false,true)
+    p.CFrame=B(0,j*pi/9,0)*F(0,.92,1.77)*B(0,0,.24)
+   end
+  end
+  self.box:ScaleTo(scale*(v.s>=11 and 1.34 or 1)*wrap)
+  self.box:PivotTo(F(center)*B(0,t*2,0))
+ elseif self.box then self.box:Destroy() self.box=nil end
+ if veil>0 or self.arcs then
+  if not self.arcs then
+   self.arcs={}
+   for i=1,36 do
+    self.arcs[i]=A.block(self.props,V(1,.1,.1),center, i%4==0 and 0xFFFAD4 or accent,false,true)
+   end
+  end
+  if veil==0 then
+   for _,p in ipairs(self.arcs) do p:Destroy() end
+   self.arcs=nil
+  end
+  for i,p in ipairs(self.arcs or {}) do
+   local a=i*pi/18+t*3
+   local radius=scale*(3.1+.5*sin(t*5))
+   p.Size=V(radius*.19,scale*.15,scale*.15)
+   p.CFrame=F(center)*B(.42,0,.32*sin(t*6))*B(0,a,0)*F(0,scale*1.45,radius)
+   p.Transparency=1-veil
+  end
+ end
+ if t<7.64 then return end
+ local age=t-7.64
+ if not self.party then
+  self.party={} self.rays={}
+  local colors={accent,0xFFF680,0xFF537D,0x74F8FF,0xA1FF52}
+  for i=1,rare and 64 or 18 do
+   self.party[i]=A.block(self.props,V(.32,.47,.045)*scale,center,colors[i%5+1],false,true)
+  end
+  if rare then
+   for i=1,24 do
+    self.rays[i]=A.block(self.props,V(.12,.15,.06),center,i%2==0 and accent or 0xFFFAE5,false,true)
+   end
+  end
+ end
+ local burst=1-(1-ramp(0,.68,age))^3
+ for i,p in ipairs(self.party) do
+  local a=i*2.4
+  local fall=age*(age+.2)*(.88+i%7*.15)
+  local x=sin(a)*(3+i%6)*burst+.37*sin(a+age*5)
+  local y=(2+i%6)*burst-fall
+  p.CFrame=F(center+V(x,y,-1+cos(a)*2)*scale)*B(a+age*6,a,age*4)
+  p.Transparency=ramp(1.76,2.29,age)
+ end
+ for i,p in ipairs(self.rays) do
+  local length=(1.3+i%4*.66)*scale*burst
+  p.Size=V((.24+.1*(i%3))*scale,math.max(.05,length),.07)
+  p.CFrame=F(center+V(0,0,-3.6)*scale)*B(0,0,i*pi/12+age*.37)*F(0,length/2+scale*1.6,0)
+  p.Transparency=.22+.78*ramp(.42,1.56,age)
+ end
+end
+function D:shot(v,t,quick)
+ local cam=self.cam
+ local reduced=self.settings.Reduced
+ local dest=V(v.x,-9,-v.z)
+ local start=self.origin
+ local info=R.hats[v.h]
+ local prev=self.prev or -1
+ self.prev=t
+ local function crossed(k) return prev<k and t>=k end
+ if not self.pet then
+  self:cap(v.h,v.stitch)
+  self.pet=A.animal(self.props,v.s,1)
+  self.pet:PivotTo(F(dest))
+  self.wings={}
+  for _,w in self.pet:GetChildren() do if w.Name=="Wing" then self.wings[w]=math.sign(w.Position.X-dest.X) end end
+  self.mix=not quick and v.s==1 and v.k==4 and v.m==2 and v.h==1 and not reduced and self.settings.Music and self.settings.SFX and audio.play("Starspin",1,"Music")
+ end
+ hide(self.char:FindFirstChild("Carried"),true)
+ local function cue(key,n) if not self.mix then audio.play(key,n) end end
+ local scale,word,col=1,"",info[4]
+ for i=2,v.k do
+  local beat=v.k<=4 and 4.34+(i-2)*.84 or 3.93+(i-2)*2.12/(v.k-2)
+  if t>=beat then
+   local size=R.sizes[i]
+   local u=ramp(beat,beat+.32,t)
+   scale=R.sizes[i-1][3]+(size[3]-R.sizes[i-1][3])*ease(u)+.07*size[3]*sin(pi*u)
+   if t<beat+.55 then word=string.upper(size[1]).."!" col=size[4] end
+   if crossed(beat) then self:ring(dest+V(0,.16,0),size[4],scale*3) cue("Pop",.78+i*.14) end
+  end
+ end
+ local hop=sin(pi*ramp(7.74,8.52,t))
+ scale*=1-.09*sin(pi*ramp(7.64,7.9,t))
+ self.pet:ScaleTo(scale)
+ self.pet:PivotTo(F(dest+V(0,hop*scale,0))*B(0,.15*sin(t*4),.05*hop))
+ for w,i in pairs(self.wings) do
+  local cf=self.pet:GetPivot()
+  w.CFrame=cf*F(1.18*i*scale,(v.s==11 and 2.92 or 1.29)*scale,-.08*scale)*B(0,0,i*sin(t*16)*.61)
+ end
+ local blink=sin(pi*ramp(8.05,8.23,t))
+ if t>7.64 and t<8.6 then
+  for _,p in self.pet:GetChildren() do
+   if p.Name=="Eye" then p.Size=V(.25,.34-.29*blink,.09)*scale
+   elseif p.Name=="Glint" then p.Transparency=blink end
+  end
+ end
+ self:reveal(v,t,dest,scale,quick)
+ local socket=self.pet.Head.HatSocket.WorldCFrame
+ local function orbit(u)
+  -- Adapt the kit's 1.68-second spiral to the animal's ground position and size.
+  if v.h==1 then
+   local seconds=2.76*u
+   local theta=2*pi*seconds/1.68
+   local radius=math.max(3.5+.57*seconds,2.25*scale)
+   local height=math.max(2.13+.96*seconds,1.55*scale)+.73*sin(2*theta+.12)
+   return dest+V(radius*sin(theta),height,radius*cos(theta))
+  end
+  local a=u*2*pi*(math.max(1,v.k-1))+.6
+  local radius=(v.h==4 and 4.6 or 3.27)*scale
+  return dest+V(radius*sin(a),scale*(2.4+.59*sin(a*2)+(v.h==3 and 1.4*sin(a) or 0)),radius*cos(a))
+ end
+ local wind=ease(ramp(.76,1.78,t))
+ local flick=ease(ramp(1.78,2.34,t))
+ local follow=1-ramp(2.34,2.93,t)
+ self:pose((2.45-3.55*wind+2.75*flick)*follow,(wind*.9-flick*1.58)*follow,(.37*wind-.22*flick)*follow)
+ local hatCF
+ local release=start*F(1.25,.43,-2.24)
+ if crossed(2.34) then
+  self:burst(start.Position-V(.5,2.7,0),0xFFF2B7,7)
+ end
+ local head=self.char.Head
+ local worn=head.CFrame*F(0,head.Size.Y*.46,0)*B(0,pi,0)
+ local fit=math.max(1,cam.ViewportSize.Y/math.max(1,cam.ViewportSize.X))
+ if crossed(.39) then cue("Grip") end
+ if crossed(.78) then cue("Wind") end
+ if crossed(2.34) then cue("Release",({1,1.24,.88,.77,.66})[v.h]) cue("Flight",quick and 1.8 or 1) self:ring(release.Position,info[4],3) end
+ if t<2.34 then
+  local hand=self.char:FindFirstChild("RightHand") or self.char:FindFirstChild("Right Arm")
+  local grip=hand and hand.CFrame*F(0,-hand.Size.Y*.45,-.5) or start*F(1.8,.1,1)
+  if crossed(.39) then self:burst(worn.Position+start.LookVector,0xFFF68B,5) end
+  local flip=reduced and 0 or ramp(0,.76,t)
+  local lift=sin(flip*pi)
+  hatCF=(worn+V(0,3.3*lift,0))*B(2*pi*flip,0,0)
+  hatCF=hatCF:Lerp(grip,wind)*F(0,1.4*sin(pi*wind),0)*B(0,0,-.2*sin(t*4))
+  hatCF=hatCF:Lerp(release,ease(ramp(2.13,2.34,t)))
+  if not reduced then
+   local angle=wind*1.7-.67
+   self:look(start.Position+V(8*cos(angle),1.2-2*wind-2*lift,8*sin(angle))*fit,start.Position+V(0,.86+3.6*lift,0),42)
+  end
+ elseif t<7.64 then
+  local point
+  if crossed(6.35) and not quick then cue("Wind",.7) end
+  if t<3.56 then
+   local u=ramp(2.34,3.56,t)
+   point=bez(release.Position,release.Position+V(4,3,-5),dest+V(-6,3,7),orbit(0),u)
+   if v.h==2 then
+    point+=V(0,math.abs(sin(2*pi*u))*2,0)
+    if crossed(2.95) or crossed(3.5) then self:burst(point,0xABEE5D,9) cue("Step",1.3) end
+   end
+   if not reduced then
+    local aim=dest-release.Position
+    local yaw=math.atan2(-aim.X,-aim.Z)
+    local eye=point+B(0,yaw,0):VectorToWorldSpace(V(1.25*sin(5*u),1.7,5.6))*fit
+    if eye.Z>-.5 and eye.Y<1.5 then eye=V(eye.X,1.5,eye.Z) end
+    local chase=ease(ramp(2.34,2.51,t))
+    local shoulder=start.Position+V(4,-.8,6)*fit
+    self:look(shoulder:Lerp(eye,chase),point,42+15*chase)
+    if not self.settings.Low then
+     if not self.wake then
+      self.wake=A.model(self.props,"Slipstream")
+      for j=1,32 do
+       local p=A.block(self.wake,V(.32,.065+.06*(j%8)/8,.09),V(),j%8<5 and 0xFFFFFF or info[4],false,true)
+       p.CFrame=B(0,0,j*pi/16)*F(0,1.55,0)
+       p.Transparency=(j%8)*.085
+      end
+     end
+     self.wake:PivotTo(F(point)*self.cam.CFrame.Rotation*B(.3,.4,t*11))
+    end
+   end
+   word=info[3]
+  elseif t<6.32 then point=orbit(ramp(3.56,6.32,t))
+  else
+   local u=.83*ease(ramp(6.32,7.12,t))+.17*ease(ramp(7.4,7.64,t))
+   point=bez(orbit(1),dest+V(-4,7,1)*scale,socket.Position+V(0,6*scale,0),socket.Position,u)
+   if v.h==5 then self.hat:ScaleTo(math.max(.05,1- .95*sin(pi*u))) end
+  end
+  if v.h==3 and t>3.6 and math.floor(prev*5)~=math.floor(t*5) then self:ring(point,info[4],.75) end
+  if v.h==5 and crossed(6.46) then self:burst(point,0xEDB6FF,22) end
+  local a=t-2.34
+  hatCF=F(point)*B(0,2*pi*(3.5*a-.29*a*a),.29*sin(6*t))
+  local k=ease(ramp(7.4,7.64,t))
+  if t>6.85 then
+   hatCF=hatCF:Lerp(F(point)*B(0,pi*(1-k),.105),ease(ramp(6.85,7.12,t)))
+  end
+  hatCF=hatCF:Lerp(socket,k)
+  if k>0 then self.hat:ScaleTo(1.04+(.96*scale-1.04)*k) end
+ else
+  if crossed(7.64) then
+   if self.pet:FindFirstChild("Tuft") then self.pet.Tuft:Destroy() end
+   if v.m>1 then
+    A.finish(self.pet,v.m)
+    self:burst(socket.Position,v.m==2 and 0xFFCB33 or 0xFF70EA,24)
+   end
+   self:ring(dest+V(0,.21,0),0xFFCF31,5*scale)
+   cue("Crown")
+   cue(({"Bell","Puff","Pop","Tok","Zip"})[v.h],v.h==5 and .68 or 1.15)
+  end
+  if crossed(8.35) then cue("Ping") end
+  if v.m==3 then
+   for _,p in self.pet:GetChildren() do
+    if p.Name=="Head" or p.Name=="Coat" or p.Name=="Wing" then p.Color=Color3.fromHSV((p.Position.Y*.11+t*.57)%1,.69,1) end
+   end
+  end
+  local tip=reduced and 0 or sin(pi*ramp(7.64,8.3,t))
+  local nod=reduced and 0 or sin(pi*ramp(8.3,8.94,t))
+  self.hat:ScaleTo(scale*.96)
+  hatCF=socket*F(0,scale*(-.36*tip+.18*nod),0)*B(.48*tip-.19*nod,0,.17*nod)
+  if not reduced and not self.settings.Low and t<8.86 then
+   if not self.thread then self.thread=A.ball(self.props,socket.Position,V(.27,.27,.27),info[4]) self.thread.Material=Enum.Material.Neon end
+   local u=ramp(7.94,8.86,t)
+   self.thread.Position=bez(socket.Position,socket.Position+V(4,8,0),worn.Position+V(-3,6,0),worn.Position,u)
+  elseif self.thread then self.thread:Destroy() self.thread=nil end
+  if t>8.86 then hide(self.char:FindFirstChild("TossHat"),false) end
+ end
+ if self.wake and t>=3.56 then self.wake:Destroy() self.wake=nil end
+ self.hat:PivotTo(hatCF)
+ if reduced or t>=3.56 then
+  local radius=reduced and R.sizes[v.k][3] or scale
+  local climb=sin(pi*ramp(3.56,6.7,t))
+  local wide=reduced and 15 or 13.3-2.45*ease(ramp(7.55,8.35,t))-climb*(scale-1)*1.85
+  local center=dest+V(0,(v.s>=11 and 2.68 or 2.05)*radius,0)
+  local angle=reduced and .22 or .32*cos(t*.88)
+  local distance=wide*radius*fit
+  local room=math.clamp((-center.Z-3)/distance,0,1)
+  if cos(angle)>room then
+   angle=(center.X>0 and -1 or 1)*math.acos(room)
+  end
+  local delta=V(sin(angle)*distance,(reduced and 3 or 3+4*climb-3.65*ease(ramp(6.12,7.5,t)))*radius,cos(angle)*distance)
+  if math.abs(center.X+delta.X)>47 then delta=V(-delta.X,delta.Y,delta.Z) end
+  self:look(center+delta,center,52)
+ end
+ return word,col
+end
+return D
+]]></ProtectedString></Properties>
+</Item>
+<Item class="ModuleScript" referent="RBX8">
+<Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[local A=require(script.Parent.Art)
+local R=require(script.Parent.Rules)
+local U={}
+local dark,white,yellow,lime,cyan,red=0x192D51,0xFFFFFF,0xFFCB30,0x70FF84,0x62EEFF,0xFF485A
+local gui=Instance.new("ScreenGui")
+gui.Name="HatThrowUI" gui.ResetOnSpawn=false gui.DisplayOrder=5
+gui.Parent=game.Players.LocalPlayer:WaitForChild("PlayerGui")
+U.gui=gui
+local function box(parent,name,x,y,w,h,bg,button)
+ local l=Instance.new(button and "TextButton" or "TextLabel")
+ l.Name=name l.AnchorPoint=Vector2.new(.5,.5) l.Position=UDim2.fromScale(x,y)
+ l.Size=UDim2.fromScale(w,h) l.BackgroundTransparency=bg and .04 or 1
+ l.BackgroundColor3=A.color(bg or dark) l.TextColor3=A.color(white)
+ l.Text="" l.Font=Enum.Font.FredokaOne l.TextScaled=true l.TextWrapped=true
+ l.TextStrokeColor3=A.color(dark) l.TextStrokeTransparency=.08
+ local t=Instance.new("UITextSizeConstraint",l) t.MaxTextSize=button and 23 or 32
+ if bg then
+  Instance.new("UICorner",l).CornerRadius=UDim.new(.21,0)
+  local stroke=Instance.new("UIStroke",l) stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+  stroke.Color=A.color(dark) stroke.Thickness=2.6
+ end
+ if button then
+  local s=Instance.new("UIScale",l)
+  l.InputBegan:Connect(function(input)
+   if input.UserInputType.Name=="MouseButton1" or input.UserInputType.Name=="Touch" then s.Scale=.92 end
+  end)
+  l.InputEnded:Connect(function() game.TweenService:Create(s,TweenInfo.new(.2,Enum.EasingStyle.Back),{Scale=1}):Play() end)
+  l.Activated:Connect(function() U.action(name) end)
+ end
+ l.Parent=parent
+ return l
+end
+local function group(name)
+ local f=Instance.new("Frame",gui) f.Name=name f.Size=UDim2.fromScale(1,1) f.BackgroundTransparency=1 f.Visible=false
+ return f
+end
+U.hud=group("HUD")
+U.cash=box(U.hud,"Money",.112,.087,.21,.142,dark)
+U.cash.TextColor3=A.color(lime)
+U.range=box(U.hud,"Range",.112,.209,.21,.08,0x236699)
+U.goal=box(U.hud,"Objective",.5,.086,.54,.12)
+for i,name in ipairs({"Hats","Index","Pen","Settings"}) do
+ local l=box(U.hud,name,.923,.145+i*.123,.135,.101,({0xFA8742,0x499AE9,0x3DCA87,0x706AC9})[i],true)
+ l.Text=name
+end
+U.arrow=box(U.hud,"Guide",.5,.32,.11,.1)
+U.arrow.TextColor3=A.color(yellow) U.arrow.Text="▼"
+U.prompt=box(U.hud,"Interact",.5,.823,.42,.117,yellow,true)
+U.picker=group("TargetPicker")
+U.aim=box(U.picker,"Aim",.5,.08,.71,.1)
+U.limit=box(U.picker,"Limit",.5,.167,.65,.06)
+U.limit.TextColor3=A.color(cyan)
+U.focus=box(U.picker,"Focus",.5,.5,.31,.112)
+U.back=box(U.picker,"Back",.232,.89,.18,.115,red,true)
+U.confirm=box(U.picker,"Throw",.76,.87,.217,.14,yellow,true)
+U.hint=box(U.picker,"Help",.49,.928,.32,.066)
+U.training=group("Training")
+U.power=box(U.training,"Power",.5,.11,.45,.113,dark)
+U.power.TextColor3=A.color(cyan)
+local track=box(U.training,"Track",.5,.19,.4,.029,dark)
+U.bar=Instance.new("Frame",track) U.bar.BackgroundColor3=A.color(cyan) U.bar.BorderSizePixel=0
+U.boost=box(U.training,"Boost",.5,.716,.48,.09,0x1799BA,true)
+U.stop=box(U.training,"Stop",.5,.856,.33,.136,red,true)
+U.stop.Text="STOP"
+U.cinema=group("Cinema")
+U.shade=box(U.cinema,"Dim",.5,.5,1,1)
+U.shade.BackgroundTransparency=.45
+local palette={0x5AF99B,0x4EEAFF,0x5B9CFF,0xBD79FF,0xFF64B8,0xFFD435}
+U.die=box(U.cinema,"LuckRoll",.5,.49,1,.87)
+local heading=box(U.die,"LuckTitle",.5,.12,.76,.24)
+heading.UITextSizeConstraint.MaxTextSize=126
+local strip=box(U.die,"Reel",.5,.61,1,.56)
+strip.ClipsDescendants=true
+local patches={}
+for i=1,18 do
+ local card=box(strip,"Patch"..i,.5,.5,.128,.77,0x182449)
+ local thread=box(card,"Seam",.5,.5,.87,.9)
+ local outline=Instance.new("UIStroke",thread)
+ outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+ outline.Thickness=3
+ Instance.new("UICorner",thread).CornerRadius=UDim.new(.15,0)
+ local badge=box(card,"Star",.5,.21,.7,.28)
+ badge.Text="★"
+ local value=box(card,"Multiplier",.5,.62,.86,.46)
+ value.UITextSizeConstraint.MaxTextSize=93
+ patches[i]={card,badge,value,outline}
+end
+local pointer=box(U.die,"Selector",.5,.305,.11,.16)
+pointer.Text="▼" pointer.TextColor3=A.color(yellow)
+function U.roll(v,u,reduced)
+ local stop=reduced or u>=1
+ local shift=stop and 0 or 10*(1-u)^2
+ local n=math.floor(shift+.5)
+ heading.Text=v.first and "★  FIRST CATCH  ★" or stop and "☘  LUCK ×"..v.luck.."  ☘" or "☘  ROLLING LUCK  ☘"
+ heading.TextColor3=A.color(stop and yellow or lime)
+ for i,row in ipairs(patches) do
+  local offset=i-14
+  local k=(offset+v.luck-1)%6+1
+  local selected=offset==-n
+  local color=A.color(palette[k])
+  local card,star,value,line=unpack(row)
+  card.Visible=not v.first or offset==0
+  card.Position=UDim2.fromScale(.5+(offset+shift)*.148,.5)
+  card.Size=UDim2.fromScale(v.first and .31 or .128,selected and .95 or .76)
+  card.BackgroundColor3=A.color(selected and 0x623994 or 0x182449)
+  card.UIStroke.Thickness=selected and 6 or 3 card.UIStroke.Color=color line.Color=color star.TextColor3=color value.TextColor3=color
+  value.Text=v.first and "BIG!" or "×"..k
+ end
+ return n
+end
+U.chip=box(U.cinema,"Luck",.5,.066,.55,.088)
+U.chip.UITextSizeConstraint.MaxTextSize=90
+U.chip.TextColor3=A.color(lime)
+U.word=box(U.cinema,"Callout",.5,.807,.68,.146)
+U.word.UITextSizeConstraint.MaxTextSize=106 U.word.Rotation=-5
+U.name=box(U.cinema,"Name",.5,.735,.93,.09)
+U.name.UITextSizeConstraint.MaxTextSize=83
+U.size=box(U.cinema,"Size",.5,.12,.78,.094)
+U.pay=box(U.cinema,"Income",.5,.829,.48,.079)
+U.pay.TextColor3=A.color(lime)
+U.odds=box(U.cinema,"Odds",.5,.206,.64,.062)
+U.size.UITextSizeConstraint.MaxTextSize=105
+U.pay.UITextSizeConstraint.MaxTextSize=46
+U.odds.UITextSizeConstraint.MaxTextSize=64
+for _,label in ipairs({U.name,U.size,U.pay,U.odds,U.word,U.chip,heading}) do
+ local stroke=Instance.new("UIStroke",label)
+ stroke.Color=A.color(0x151330)
+ stroke.Thickness=math.clamp(workspace.CurrentCamera.ViewportSize.Y/185,1.4,6)
+end
+local pop=Instance.new("UIScale",U.size)
+function U.reward(v,u,reduced)
+ local tier=R.sizes[v.k]
+ local rare=v.m>1 or v.k>=4
+ U.chip.Visible=false
+ U.size.Text=v.m==3 and "RAINBOW JACKPOT!" or v.m==2 and "GOLD CATCH!" or string.upper(tier[1]).." CATCH!"
+ U.size.TextColor3=v.m==3 and Color3.fromHSV((.53+(reduced and 0 or .28*math.sin(u*4)))%1,.57,1) or A.color(v.m==2 and yellow or tier[4])
+ pop.Scale=reduced and 1 or 1+.23*math.sin(math.pi*math.clamp((u-7.64)/.43,0,1))
+ U.name.Text=string.upper(tier[1].." "..(v.m>1 and R.finishes[v.m][1].." " or "")..v.name)
+ U.name.TextColor3=A.color(rare and (v.m==2 and yellow or cyan) or white)
+ U.pay.Text=u>=8.35 and "+$"..v.income.."/s" or ""
+ U.odds.Text=(v.demo and "PREVIEW  •  " or "")..(v.first and "FIRST CATCH" or v.odds and "≈ 1 IN "..v.odds.."  AT ×"..v.luck or "NO REWARD")
+end
+U.skip=box(U.cinema,"Skip",.803,.92,.155,.112,dark,true) U.skip.Text="SKIP"
+U.bars=group("Entry")
+for _,y in ipairs({.03,.97}) do box(U.bars,"Bar",.5,y,1,.06).BackgroundTransparency=0 end
+U.toast=box(gui,"Notice",.5,.284,.68,.077)
+U.toast.TextColor3=A.color(yellow) U.toast.ZIndex=6
+U.panel=group("Menu")
+local blur=Instance.new("BlurEffect",workspace.CurrentCamera) blur.Size=12 blur.Enabled=false
+U.panel:GetPropertyChangedSignal("Visible"):Connect(function() blur.Enabled=U.panel.Visible end)
+local panel=box(U.panel,"Panel",.5,.5,.82,.85,dark)
+panel.Active=true
+local title=box(panel,"Title",.5,.092,.66,.13)
+local close=box(panel,"Close",.925,.098,.104,.121,red,true) close.Text="×"
+local prev=box(panel,"Previous",.078,.49,.101,.165,0x387FC2,true) prev.Text="‹"
+local nextBtn=box(panel,"Next",.922,.49,.101,.165,0x387FC2,true) nextBtn.Text="›"
+local info=box(panel,"Info",.656,.477,.424,.527)
+info.UITextSizeConstraint.MaxTextSize=24
+local view=Instance.new("ViewportFrame",panel)
+view.BackgroundTransparency=1 view.Position=UDim2.fromScale(.13,.16) view.Size=UDim2.fromScale(.32,.57)
+view.Ambient=A.color(0xE0E5FF) view.LightColor=A.color(white)
+local camera=Instance.new("Camera",view) view.CurrentCamera=camera camera.FieldOfView=43
+local buttons={}
+for j=1,4 do buttons[j]=box(panel,"Option"..j,.5,.86,.22,.15,j==1 and yellow or 0x3083D6,true) end
+local shop=box(panel,"Collection",.5,.46,.76,.56)
+local header=box(panel,"ShopHeader",.5,.088,1,.176,0x248CC5)
+header.ZIndex=1
+title.ZIndex=2 close.ZIndex=2
+header.UICorner.CornerRadius=UDim.new(.09,0)
+title.UITextSizeConstraint.MaxTextSize=40
+for _,b in ipairs({close,prev,nextBtn}) do b.UITextSizeConstraint.MaxTextSize=46 end
+local cards={}
+for i=1,3 do
+ local card=box(shop,"Pick"..i,.5+(i-2)*.337,.5,.308,.91,dark,true)
+ local name=box(card,"HatName",.5,.118,.94,.18)
+ name.UITextSizeConstraint.MaxTextSize=46
+ local price=box(card,"Price",.5,.86,.9,.18)
+ local frame=Instance.new("ViewportFrame",card)
+ frame.BackgroundTransparency=1 frame.Size=UDim2.fromScale(.98,.57) frame.Position=UDim2.fromScale(.01,.2)
+ frame.Ambient=A.color(0xEAE7FF) frame.LightColor=A.color(white)
+ local eye=Instance.new("Camera",frame)
+ frame.CurrentCamera=eye eye.FieldOfView=37
+ cards[i]={card=card,name=name,price=price,frame=frame,eye=eye}
+end
+function U.catalog(page,d)
+ shop.Visible=page~=nil header.Visible=shop.Visible
+ panel.UICorner.CornerRadius=UDim.new(page and .035 or .09,0)
+ panel.Size=page and UDim2.fromScale(.74,.72) or UDim2.fromScale(.82,.85)
+ if page and workspace.CurrentCamera.ViewportSize.X<workspace.CurrentCamera.ViewportSize.Y then panel.Size=UDim2.fromScale(.97,.54) end
+ for _,b in ipairs(buttons) do b.UITextSizeConstraint.MaxTextSize=page and 30 or 23 end
+ info.Visible=not page view.Visible=not page
+ if not page then return end
+ local start=math.clamp(page-1,1,#R.hats-2)
+ for i,c in ipairs(cards) do
+  local id=start+i-1
+  local h=R.hats[id]
+  c.id=id
+  if c.model then c.model:Destroy() end
+  c.model=A.hat(c.frame,id,1,d.stitch)
+  c.name.Text=h[1]
+  c.price.Text=d.h==id and "EQUIPPED" or d.owned[id] and "OWNED" or R.money(h[2])
+  c.price.TextColor3=A.color(yellow)
+  c.card.BackgroundColor3=A.color(({0x168BAA,0x3D984B,0x345BC5,0xC16A27,0x7736C8})[id])
+  c.card.UIStroke.Color=A.color(page==id and yellow or dark)
+  c.card.UICorner.CornerRadius=UDim.new(.045,0)
+  c.card.Size=UDim2.fromScale(.315,page==id and .99 or .91)
+  c.card.UIStroke.Thickness=page==id and 4 or 2
+  if not c.card:FindFirstChildOfClass("UIGradient") then
+   local gradient=Instance.new("UIGradient",c.card)
+   gradient.Rotation=90
+   gradient.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),ColorSequenceKeypoint.new(.68,Color3.new(.89,.94,1)),ColorSequenceKeypoint.new(1,Color3.new(.35,.4,.6))})
+  end
+  c.active=page==id
+ end
+end
+function U.pick(i) return cards[i].id end
+local model
+function U.rotate(t)
+ if shop.Visible then
+  for _,c in ipairs(cards) do
+   local aspect=c.frame.AbsoluteSize.Y/math.max(1,c.frame.AbsoluteSize.X)
+   c.eye.CFrame=CFrame.lookAt(Vector3.new(0,2.7,5.5)*math.max(1,aspect),Vector3.new(0,.52,0))
+   c.model:PivotTo(CFrame.Angles(0,c.active and .9*math.sin(t*1.6) or -.55,-.13))
+  end
+ end
+ if model then
+  model:PivotTo(CFrame.Angles(0,.7*math.sin(t*1.4)+.23,0))
+  camera.CFrame=CFrame.lookAt(Vector3.new(0,3.65,8)*math.max(1,view.AbsoluteSize.Y/math.max(1,view.AbsoluteSize.X)),Vector3.new(0,1.5,0))
+ end
+end
+function U.menu(heading,text,object,items)
+ if model then model:Destroy() end
+ model=object
+ if object then object.Parent=view end
+ U.panel.Visible=true
+ info.Position=UDim2.fromScale(object and .656 or .5,.475)
+ info.Size=UDim2.fromScale(object and .424 or .729,.546)
+ info.Text=text title.Text=heading
+ for j,b in ipairs(buttons) do
+  b.Visible=items[j]~=nil
+  b.Text=items[j] or ""
+  b.Position=UDim2.fromScale(.5+(j-(#items+1)/2)*.235,.86)
+ end
+end
+return U
+]]></ProtectedString></Properties>
+</Item>
+</Item>
+<Item class="ServerScriptService" referent="RBX13">
+<Properties><string name="Name">ServerScriptService</string></Properties>
+<Item class="ModuleScript" referent="RBX10">
+<Properties><string name="Name">Profiles</string><ProtectedString name="Source"><![CDATA[local Profiles={}
+local function copy(v)
+ if type(v)~="table" then return v end
+ local t={}
+ for k,x in pairs(v) do t[k]=copy(x) end
+ return t
+end
+function Profiles.fresh()
+ return {cash=0,range=4,gym=0,h=1,owned={true,false,false,false,false},slots=8,bag={},pens={},index={},sizes={},finishes={},catches=0,
+ settings={Music=true,SFX=true,Reduced=false,Quick=true,Low=false},daily={day=0,seen={}}}
+end
+local function migrate(old,R)
+ local d=Profiles.fresh()
+ d.legacy=copy(old)
+ d.cash=old.cash
+ d.range=math.max(4,math.ceil((17+old.strength/20)/3))
+ d.gym=math.min(4,old.gym or 1)
+ d.slots=math.max(8,old.slots)
+ d.catches=old.catches
+ local hats={1,3,4,5}
+ for i=1,old.owned do d.owned[hats[i] or 2]=true end
+ d.h=hats[old.h] or 2
+ local ids={Chicken=1,Rabbit=2,Cow=3,Wolf=4,Fox=5,Deer=6,Cat=7,Penguin=8,["Polar Bear"]=9,Sheep=10,Phoenix=11,Camel=12}
+ local function add(p,list,id)
+  local s=ids[p.name] or 4
+  local v={name=p.combo or p.name,s=s,k=math.clamp(p.k-1,1,6),m=p.m==5 and 3 or p.m==3 and 2 or 1,h=hats[p.h] or 2,income=p.income,id=id}
+  table.insert(list,v)
+  d.index[R.species[s]]=true
+  d.sizes[R.sizes[v.k][1]]=true
+  d.finishes[R.finishes[v.m][1]]=true
+ end
+ for key,p in pairs(old.pens) do add(p,d.pens,"pen"..key) end
+ for key,p in ipairs(old.bag) do add(p,d.bag,"bag"..key) end
+ for name in pairs(old.index) do if ids[name] then d.index[R.species[ids[name]]]=true end end
+ d.catches=math.max(d.catches,#d.pens+#d.bag)
+ if d.catches==0 then d.gym=0 d.range=4 d.h=1 end
+ return d
+end
+local function valid(d)
+ if type(d)~="table" or type(d.cash)~="number" or d.cash<0 or type(d.settings)~="table" or not d.owned[d.h]
+  or d.range<4 or d.slots<8 or #d.pens>d.slots or #d.bag>30 then return false end
+ local ids={}
+ for _,list in ipairs({d.pens,d.bag,{d.carry}}) do
+  for _,p in ipairs(list) do
+   if ids[p.id] or not d.owned[p.h] or p.income<=0 or p.s<1 or p.s>12 then return false end
+   ids[p.id]=true
+  end
+ end
+ return true
+end
+function Profiles.new(R,store,clock,pause)
+ local memory={}
+ local api={}
+ local function update(key,fn)
+  if not store then
+   local v=fn(copy(memory[key]))
+   if v then memory[key]=copy(v) end
+   return v
+  end
+  for n=1,3 do
+   local ok,v=pcall(function() return store:UpdateAsync(key,fn) end)
+   if ok then return v end
+   if n<3 then pause(2^(n-1)) end
+  end
+ end
+ function api.load(key,token)
+  local rec=update(key,function(old)
+   local t=clock()
+   if old then
+    if old.version~=1 and old.version~=2 then return nil end
+    if old.owner==token then return old end
+    if old.owner and old.expires>t then return nil end
+   end
+   local d=old and (old.version==1 and migrate(old.data,R) or copy(old.data)) or Profiles.fresh()
+   if not valid(d) then return nil end
+   local seconds=old and math.clamp(t-old.saved,0,28800) or 0
+   local offline=math.floor(seconds*R.rate(d)*.25)
+   d.cash+=offline
+   d.catches=math.max(d.catches,#d.pens+#d.bag+(d.carry and 1 or 0))
+   return {version=2,data=d,saved=t,owner=token,expires=t+180,offline=offline,seconds=seconds}
+  end)
+  if rec then return copy(rec.data),rec.offline,rec.seconds end
+ end
+ function api.save(key,token,d,release)
+  if not valid(d) then return false end
+  local snapshot,t=copy(d),clock()
+  local rec=update(key,function(old)
+   if not old or old.version~=2 then return nil end
+   if release and old.closed==token then return old end
+   if old.owner~=token then return nil end
+   local v={version=2,data=snapshot,saved=t}
+   if release then v.closed=token else v.owner=token v.expires=clock()+180 end
+   return v
+  end)
+  return rec~=nil
+ end
+ return api
+end
+return Profiles
+]]></ProtectedString></Properties>
+</Item>
+<Item class="ModuleScript" referent="RBX11">
+<Properties><string name="Name">World</string><ProtectedString name="Source"><![CDATA[local R=require(game.ReplicatedStorage.Rules)
+local A=require(game.ReplicatedStorage.Art)
+local V,F,rot=Vector3.new,CFrame.new,CFrame.Angles
+local W={plots={},boards={}}
+local world=A.model(workspace,"HatThrowWorld")
+local plaza=A.model(world,"Plaza")
+local spawn=Instance.new("SpawnLocation",plaza)
+spawn.Anchored=true spawn.Transparency=1 spawn.CanCollide=false spawn.Duration=0 spawn.Size=V(3,.2,3) spawn.Position=V(0,.1,34)
+local field=A.model(world,"AnimalField")
+local plots=A.model(world,"Plots")
+local wood,tan,white,green=0xA7592C,0xFFD287,0xFFFAEB,0x82D846
+local function block(m,x,y,z,w,h,d,c,solid,glow)
+ return A.block(m,V(w,h,d),V(x,y,z),c,solid,glow)
+end
+local function sign(p,t,y,w,dist)
+ local l=A.label(p,t,y,w or 190,dist or 40)
+ l.Font=Enum.Font.FredokaOne
+ l.TextSize=18
+ return l
+end
+local function pine(m,x,y,z)
+ block(m,x,y+2,z,1.3,5,1.3,wood)
+ for j=1,3 do block(m,x,y+2+j*2,z,9-j*2,3,9-j*2,j==3 and 0x85D94B or 0x2BAD65) end
+end
+for i=-9,8 do
+ for j=0,12 do
+  local road=math.abs(i+.5)<2 or j<=1 or j>=11
+  local part=block(plaza,5+i*10,-1,5+j*10,10,2,10,road and ((i+j)%2==0 and tan or 0xFFD891) or ((i+j)%2==0 and green or 0x8BE14A),true)
+  part.TopSurface=Enum.SurfaceType.Studs
+ end
+end
+block(plaza,0,-5,1,180,8,2,wood,true)
+block(plaza,0,.13,2,44,.26,4,0xFFBF19,true)
+block(plaza,0,.3,2,44,.14,1.65,0xFFF126,false,true)
+block(plaza,0,.39,2,44,.05,.45,white,false,true)
+for _,i in ipairs({-1,1}) do
+ block(plaza,i*23,3,2,.32,6,.32,wood)
+ block(plaza,i*24.7,5.25,2,3.3,1.5,.24,0xFF4644)
+ local wall=block(plaza,i*91,5,65,2,12,132,white,true)
+ wall.Transparency=1
+ for j=0,11 do
+  pine(plaza,i*83,0,j*11)
+  A.ball(plaza,V(i*78,1,j*11),V(6,4,5),0x56B947)
+  for n=1,4 do block(plaza,i*(73+n),.41,j*11+n,.5,.74,.5,n%2==1 and white or 0xFFAADD) end
+ end
+end
+for j=0,44 do
+ local z=-5-j*10
+ local zone=R.zones[j<8 and 1 or j<20 and 2 or j<36 and 3 or 4]
+ local frost=j>=20 and j<36
+ local sky=j>=36
+ local turf=sky and 0x4754BF or frost and 0x85E6FA or j>=8 and 0x80D739 or 0x9AEF3B
+ for x=-5,4 do
+  local tile=block(field,5+10*x,-10,z,10,2,10,turf,true)
+  if (x+j)%2==0 then tile.Color=tile.Color:Lerp(A.color(0x172742),.092) end
+  tile.TopSurface=Enum.SurfaceType.Studs
+ end
+ for _,i in ipairs({-1,1}) do
+  local x=i*57
+  local cliff=sky and 0x30246D or frost and 0x2577B7 or 0x914021
+  block(field,x,0,z,14,20,10,cliff,true)
+  block(field,x,9,z,14,3,10,turf)
+  block(field,x,11,z,15,2,10,zone[4])
+  for n=-1,1 do
+   local h=2+(j*7+n*3)%5
+   block(field,i*50,8-h*.5,z+n*3,1.6,h,2.9,turf)
+  end
+  if j%2==0 then
+   for n=1,3 do
+    local p=block(field,i*(44+n),-7,z+n,1.6,3+n,1.7,sky and 0xE16CFF or frost and 0xB6F9FF or 0xFFBF36,false,true)
+    p.CFrame*=rot(.3*n,0,i*.25)
+   end
+  end
+  if j%2==1 then
+   pine(field,x,12,z)
+   for k=0,1 do
+    local col=k==0 and 0x74E0FA or 0x223452
+    block(field,i*(49.9-k*.16),-7,z,.3,4,8-k,col,false,k==0)
+    local arc=A.disc(field,V(i*(49.9-k*.16),-5,z),4-k*.5,.3,col,false,k==0)
+    arc.CFrame=F(arc.Position)
+   end
+  end
+ end
+ if j%5==0 then
+  for n=-1,1 do block(field,(-1)^j*48+n*7,27+math.abs(n)*-2,z,12,6,9,white) end
+ end
+end
+for _,zone in ipairs(R.zones) do
+ local edge=block(field,0,-8.94,-zone[3],99,.1,.32,white,false,true)
+ if zone[2]>4 then sign(edge,zone[1].." • "..zone[2].." RANGE",6,260,85) end
+end
+local wall=block(plaza,0,7,-.4,180,18,.5,white,true)
+wall.Transparency=1
+for i=1,R.players do
+ local side,z=R.plot(i)
+ local m=A.model(plots,"Plot"..i)
+ local x=side*31
+ for _,dz in ipairs({-12,12}) do
+  for j=0,7 do block(m,x+side*j*6,1.6,z+dz,.76,3.2,.76,wood,true) end
+  for y=1,2 do block(m,side*52,y,z+dz,42,.51,.38,0xE89446,true) end
+ end
+ block(m,side*73,1,z,.7,2,24,wood,true)
+ local gate=block(m,x,.08,z,8,.15,8,0x44ED89)
+ local label=sign(gate,"OPEN PEN",7,235,64)
+ label.TextColor3=A.color(0x71FF8A)
+ local face=Instance.new("ImageLabel",label.Parent)
+ face.BackgroundTransparency=1 face.Position=UDim2.fromScale(.5,-1)
+ face.AnchorPoint=Vector2.new(.5,0) face.Size=UDim2.fromOffset(46,46)
+ local pad=block(m,x,.1,z+8,7,.2,5,0xFFBD22)
+ local cap=sign(pad,"",2,170,18)
+ local buy=block(m,x,.1,z-8,6,.2,6,0xFFCF32)
+ local cost=sign(buy,"",6,215,19)
+ local ring=A.disc(m,V(side*23,.07,z-8),3.26,.14,0x54E5FF)
+ A.disc(m,V(side*23,.16,z-8),2.91,.08,0x329EBB)
+ W.plots[i]={m=m,side=side,z=z,label=label,face=face,cap=cap,cost=cost,ring=ring,gate=gate}
+end
+function W.refresh(p,reset)
+ local a=W.plots[p.plot]
+ local d=p.d
+ a.label.Text=reset and "OPEN PEN" or p.user.DisplayName.." • "..#d.pens.."/"..d.slots.." 🐾\n+"..R.money(R.rate(d)).."/s"
+ a.face.Image=reset and "" or "rbxthumb://type=AvatarHeadShot&id="..p.user.UserId.."&w=150&h=150"
+ a.cap.Text=reset and "" or d.slots>=R.limit and "MAX" or "🐾 "..d.slots.." → "..(d.slots+2).."\n"..R.money(R.price(d.slots))
+ local nextTier=R.training[d.gym+1]
+ a.cost.Text=reset and "" or (d.gym>0 and "+"..R.training[d.gym][3].."/hit  " or "")..(nextTier and nextTier[1].." +"..nextTier[3].."\n"..R.money(nextTier[2]) or "MAX")
+ if a.animals then a.animals:Destroy() end
+ a.animals=A.model(a.m,"Residents")
+ if not reset then
+  for j,v in ipairs(d.pens) do
+   local pet=A.animal(a.animals,v.s,math.min(1.26,.83*R.sizes[v.k][3]),v)
+   pet:PivotTo(F(a.side*(39+9*((j-1)%4)),0,a.z-8+5.4*math.floor((j-1)/4))*rot(0,-a.side*math.pi/2,0))
+   pet:SetAttribute("CatchId",v.id)
+  end
+ end
+ if a.dummy then a.dummy:Destroy() end
+ if reset then return end
+ local m=A.model(a.m,"Dummy")
+ a.dummy=m
+ local c=R.training[math.max(1,d.gym)][4]
+ for j=1,4 do A.disc(m,V(0,.15*j,0),.76,.1,0x465474) end
+ block(m,0,2,0,.6,3,.6,c)
+ block(m,0,2.28,0,5,.46,.58,c)
+ for _,i in ipairs({-1,1}) do
+  block(m,i*2.24,2.63,0,.23,1,.22,wood).CFrame*=rot(0,0,-i*.55)
+  block(m,i*.65,2.78,0,.44,.7,.54,tan)
+ end
+ for j=0,3 do A.disc(m,V(0,3.83,j*.14),1.54-j*.35,j==0 and .57 or .36,j%2==0 and 0xEF3840 or white,true) end
+ for _,i in ipairs({-1,1}) do block(m,i*.19,3.94,.63,.1,.16,.06,wood) end
+ block(m,0,3.62,.63,.32,.07,.06,wood)
+ if d.gym==0 then for _,part in m:GetChildren() do part.Transparency=.55 end end
+ m:PivotTo(F(a.side*31,.18,a.z-8)*rot(0,-a.side*math.pi/2,0))
+end
+for _,side in ipairs({-1,1}) do
+ local x=side*47
+ block(plaza,x,1.5,5,15,3,5,wood,true)
+ for j=-4,4 do block(plaza,x+j*1.7,6,5,1.72,.9,8,j%2==0 and white or side==-1 and 0xFF3541 or 0x21BF66).CFrame*=rot(.14,0,0) end
+ for _,i in ipairs({-1,1}) do block(plaza,x+i*6,4,4,.6,5,.6,wood) end
+ local desk=block(plaza,x,2.9,5,16,.35,6,tan)
+ sign(desk,side==-1 and "HAT SHOP" or "SELL",3,148,65)
+ if side==-1 then
+  local h=A.hat(plaza,1,3) h.Name="ShopCap" h:PivotTo(F(x,7,5))
+ else A.disc(plaza,V(x,9,5),2.55,.65,0xFFBC13,true,true) end
+ for n=1,3 do block(plaza,x+side*(8+n*3),1.6,6,3,3,3,n%2==0 and wood or 0xFFBD44) end
+end
+for i,title in ipairs({"Income","Bank","Index","Animal Index","Daily"}) do
+ local board=block(plaza,(i-3)*23,4,122,21,8,1,0x213757,true)
+ W.boards[i]=sign(board,title,0,215,35)
+end
+return W
+]]></ProtectedString></Properties>
+</Item>
+<Item class="Script" referent="RBX12">
+<Properties><string name="Name">Game</string><ProtectedString name="Source"><![CDATA[local Players=game:GetService("Players")
+local Store=game:GetService("ReplicatedStorage")
+local Run=game:GetService("RunService")
+local R=require(Store.Rules)
+local A=require(Store.Art)
+local W=require(script.Parent.World)
+local Profiles=require(script.Parent.Profiles)
+local store
+if not Run:IsStudio() and game.GameId~=0 then
+ store=game:GetService("DataStoreService"):GetDataStore("HatToss_Zoo_v1")
+else warn("Hat Throw • Studio memory only") end
+local saves=Profiles.new(R,store,os.time,task.wait)
+local V,F=Vector3.new,CFrame.new
+local function now() return workspace:GetServerTimeNow() end
+local function guid() return game:GetService("HttpService"):GenerateGUID(false) end
+local remote=Instance.new("RemoteEvent")
+remote.Name="Toss"
+local sessions,plots,claims={},{},{}
+local closing=false
+local function root(p)
+ local c=p.user.Character
+ local hum=c and c:FindFirstChildOfClass("Humanoid")
+ if hum and hum.Health>0 then return c:FindFirstChild("HumanoidRootPart") end
+end
+local function near(p,x,z,r)
+ local part=root(p)
+ return part and (part.Position-V(x,3,z)).Magnitude<=r
+end
+local function send(p,event,extra)
+ if p.leaving or not p.d then return end
+ local d=table.clone(p.d)
+ d.legacy=nil
+ remote:FireClient(p.user,event or "State",d,p.plot,extra)
+end
+local function settle(p)
+ local t=now()
+ local seconds=math.max(0,t-p.tick)
+ p.tick=t
+ local amount=p.fraction+R.rate(p.d)*seconds
+ p.fraction=amount%1
+ p.d.cash+=math.floor(amount)
+end
+local function stop(p)
+ p.release=nil
+ p.aim=nil p.train=nil
+ if p.frozen then
+  if p.frozen.Parent then p.frozen.Anchored=false end
+  p.frozen=nil
+ end
+end
+local function refresh(p,wear)
+ W.refresh(p)
+ local c=p.user.Character
+ if not c or not root(p) then return end
+ if wear then A.wear(c,p.d) end
+ local old=c:FindFirstChild("Carried")
+ if old then old:Destroy() end
+ local v=p.d.carry
+ if v then
+  local model=A.animal(nil,v.s,.44,v)
+  model.Name="Carried" model.Head.Name="PetHead"
+  A.attach(c,model,root(p),F(1.65,-.32,-1.33)*CFrame.Angles(0,math.pi,0))
+ end
+end
+local function save(p,release)
+ p.busy=true
+ settle(p)
+ local ok=saves.save(p.key,p.token,p.d,release)
+ p.busy=false
+ p.saved=now()
+ if not ok then
+  p.failed=true
+  stop(p)
+  if not p.leaving then p.user:Kick("Save interrupted. Rejoin to recover your last saved progress.") end
+ end
+ return ok
+end
+local function day(d)
+ local today=math.floor(os.time()/86400)
+ if d.daily.day~=today then d.daily={day=today,seen={}} end
+end
+local function join(user)
+ if sessions[user] or closing then return end
+ local plot=table.find(plots,false)
+ if not plot then user:Kick("All six pens are occupied.") return end
+ local p={user=user,plot=plot,key="user_"..user.UserId,token=guid(),last={},busy=true,fraction=0}
+ plots[plot]=true sessions[user]=p
+ local d,offline,seconds=saves.load(p.key,p.token)
+ p.busy=false
+ if not d then
+  plots[plot]=false sessions[user]=nil
+  user:Kick("Save busy or unavailable. Please try again shortly.") return
+ end
+ p.d=d p.tick=now() p.saved=now()
+ day(d)
+ if offline>0 then p.welcome="Welcome back!  "..seconds.."s × $"..R.rate(d).."/s × 25% = $"..offline end
+ if p.leaving then return end
+ local function spawn(c)
+  stop(p)
+  local part=c:WaitForChild("HumanoidRootPart",10)
+  c:WaitForChild("Humanoid",10) c:WaitForChild("Head",10) task.wait(.18)
+  if not part or user.Character~=c or p.leaving then return end
+  p.spawned=true p.line=false p.ring=false
+  c:PivotTo(F(R.lane(plot),3.5,34))
+  refresh(p,true)
+  send(p,"Reset")
+ end
+ user.CharacterAdded:Connect(spawn)
+ user.CharacterRemoving:Connect(function() p.spawned=false stop(p) end)
+ if user.Character then task.spawn(spawn,user.Character) end
+ W.refresh(p)
+ send(p,"State",p.welcome)
+end
+local function leave(user)
+ local p=sessions[user]
+ if not p or p.leaving then return end
+ p.leaving=true stop(p)
+ while p.busy do task.wait() end
+ if p.d then
+  if not p.failed then save(p,true) end
+  W.refresh(p,true)
+ end
+ sessions[user]=nil plots[p.plot]=false
+end
+for i=1,R.players do plots[i]=false end
+Players.PlayerAdded:Connect(join)
+Players.PlayerRemoving:Connect(leave)
+for _,user in Players:GetPlayers() do task.spawn(join,user) end
+game:BindToClose(function()
+ closing=true
+ for user in pairs(sessions) do task.spawn(leave,user) end
+ while next(sessions) do task.wait(.1) end
+end)
+local function full(d) return #d.pens>=d.slots and #d.bag>=R.storage end
+local function reject(p,msg) send(p,"Notice",msg) end
+local function launch(p,id,token)
+ local d,t=p.d,now()
+ local lane=R.lane(p.plot)
+ if token~=p.aim then return end
+ if not p.aim or t>p.expire or not near(p,lane,2,6) or d.carry or full(d) or not d.owned[d.h] then
+  stop(p) send(p,"Reset") return
+ end
+ local a=R.targets[id]
+ local first=d.catches==0
+ local function retry() send(p,"Retry","That one got away. Pick another!") end
+ if not a or (first and a.owner~=p.plot) or (not first and a.owner) or (claims[id] or 0)>t then retry() return end
+ local x,z=R.position(a,t)
+ if R.required(a,x,z,lane)>d.range then retry() return end
+ claims[id]=math.huge
+ p.aim=nil
+ local v=R.reward(a.s,d.h,first)
+ v.id=guid() v.x=x v.z=z v.lane=lane v.seed=math.random(1,999999) v.stitch=d.stitch
+ v.special=not first and not d.special and (v.m>1 or v.k>=4 or v.luck==6)
+ if v.special then d.special=true end
+ d.carry=v d.catches+=1
+ d.index[v.name]=true d.sizes[R.sizes[v.k][1]]=true d.finishes[R.finishes[v.m][1]]=true
+ local ok=save(p,false)
+ claims[id]=ok and now()+4 or nil
+ if not ok or p.leaving then return end
+ if not root(p) or not p.frozen then send(p,"Reset") return end
+ p.release=now()+14
+ p.cool=now()+1
+ refresh(p)
+ remote:FireAllClients("Flight",p.user.UserId,id,{pet=v,untilTime=claims[id]})
+ send(p,"Catch",v)
+end
+local function petAction(p,action,id,other)
+ local d=p.d
+ local side,z=R.plot(p.plot)
+ local sell=action=="Sell"
+ if sell and not near(p,47,5,13) or not sell and not near(p,side*31,z,12) then reject(p,sell and "Visit the Sell booth" or "Walk to your gate") return end
+ local list,index,v
+ if d.carry and d.carry.id==id then v=d.carry end
+ for _,l in ipairs({d.pens,d.bag}) do
+  for i,a in ipairs(l) do if a.id==id then list=l index=i v=a end end
+ end
+ if not v then return end
+ local function remove()
+  if list then table.remove(list,index) else d.carry=nil end
+ end
+ if action=="Lock" then if type(other)~="boolean" then return end v.locked=other
+ elseif action=="Sell" then
+  if v.locked or d.gym==0 and (v.first or list==d.pens and #d.pens==1) then reject(p,"Protected animal") return end
+  if other~=v.income*30 then return end
+  remove() d.cash+=v.income*30
+ elseif action=="Store" and list~=d.bag then
+  if #d.bag>=R.storage or d.gym==0 and (v.first or list==d.pens and #d.pens==1) then reject(p,"Storage full or first earner protected") return end
+  remove() table.insert(d.bag,v)
+ elseif action=="Place" and list~=d.pens then
+  if #d.pens>=d.slots then
+   local slot
+   for i,a in ipairs(d.pens) do if a.id==other then slot=i end end
+   if not slot or not list and #d.bag>=R.storage then reject(p,"Choose a pen animal to swap") return end
+   remove() table.insert(d.bag,table.remove(d.pens,slot))
+  else remove() end
+  table.insert(d.pens,v)
+  day(d)
+  if v.s<=3 then d.daily.seen[tostring(v.s)]=true end
+  if d.daily.seen["1"] and d.daily.seen["2"] and d.daily.seen["3"] then d.stitch=true end
+ else return end
+ local intro=action=="Place" and not d.placed
+ if action=="Place" then d.placed=true end
+ refresh(p,d.stitch)
+ send(p,action=="Place" and "Placed" or "Managed",intro and "YOUR ANIMALS EARN WHILE YOU'RE AWAY!" or nil)
+end
+local limits={Boost=.12,Ready=.4,Throw=.2,Aim=.3}
+local function request(user,action,id,other)
+ local p=sessions[user]
+ if not p or not p.d or p.leaving or p.failed or type(action)~="string" or #action>16 then return end
+ local d,t=p.d,now()
+ if action=="Stop" then
+  if p.train or p.aim then stop(p) send(p,"Reset") end
+  return
+ end
+ if action=="Done" then if p.release then p.release=nil stop(p) end return end
+ if p.busy then
+  if action=="Ready" then send(p,"State",p.welcome) end
+  return
+ end
+ if not table.find({"Ready","Aim","Throw","Boost","Train","Dummy","Slots","Hat","Setting","Lock","Store","Sell","Place"},action) then return end
+ if t-(p.last[action] or 0)<(limits[action] or .09) then return end
+ p.last[action]=t
+ if action=="Ready" then send(p,"State",p.welcome) p.welcome=nil return end
+ if not root(p) then return end
+ if action=="Throw" and type(id)=="number" and p.aim then launch(p,id,other) return end
+ if action=="Boost" and p.train then p.boost=t+1.5 send(p,"Boost",p.boost) return end
+ if p.train or p.aim or p.release then return end
+ settle(p)
+ local side,z=R.plot(p.plot)
+ if action=="Aim" then
+  local r=root(p)
+  if d.carry or t<(p.cool or 0) or math.abs(r.Position.X)>23 or not near(p,r.Position.X,2,5) then send(p,"Reset") return end
+  if full(d) then reject(p,"Pen and storage full. Sell an animal first.") return end
+  p.aim=guid() p.expire=t+90
+  r.CFrame=F(R.lane(p.plot),3.6,2) r.Anchored=true p.frozen=r
+  send(p,"Aim",p.aim)
+ elseif action=="Train" and d.gym>0 and not d.carry and near(p,side*23,z-8,4) then
+  p.train=t p.phase=0 p.hit=false p.boost=0
+  local part=root(p)
+  part.CFrame=CFrame.lookAt(part.Position,V(side*31,part.Position.Y,z-8))
+  send(p,"Train",t)
+ elseif action=="Dummy" or action=="Slots" then
+  local gym=action=="Dummy"
+  if not near(p,side*31,z+(gym and -8 or 8),9) or d.carry then return end
+  local tier=gym and d.gym or d.slots
+  if id~=tier then return end
+  local nextTier=R.training[tier+1]
+  if gym and not nextTier or not gym and tier>=R.limit then return end
+  local cost=gym and nextTier[2] or R.price(tier)
+  if d.cash<cost then reject(p,"Need "..R.money(cost)) return end
+  d.cash-=cost
+  if gym then d.gym+=1 else d.slots+=2 end
+  refresh(p) send(p,"Bought")
+ elseif action=="Hat" and type(id)=="number" and R.hats[id] then
+  if not d.owned[id] then
+   if not near(p,-47,5,13) then reject(p,"Visit the Hat Shop to buy") return end
+   local cost=R.hats[id][2]
+   if d.cash<cost then reject(p,"Need "..R.money(cost)) return end
+   d.cash-=cost d.owned[id]=true
+  end
+  d.h=id A.wear(user.Character,d) send(p,"Managed")
+ elseif action=="Setting" and type(id)=="string" and type(d.settings[id])=="boolean" then
+  d.settings[id]=not d.settings[id] send(p,"Managed")
+ elseif type(id)=="string" and (action=="Place" or action=="Lock" or action=="Sell" or action=="Store") then petAction(p,action,id,other) end
+end
+remote.OnServerEvent:Connect(request)
+remote.Parent=Store
+local boardTime=0
+Run.Heartbeat:Connect(function()
+ local t=now()
+ local values={0,0,0}
+ for _,p in pairs(sessions) do
+  if p.d and not p.leaving and not p.busy and not p.failed then
+   local d=p.d
+   if p.spawned then
+    local part=root(p)
+    local side,z=R.plot(p.plot)
+    local line=part and math.abs(part.Position.X)<22 and part.Position.Z>0 and part.Position.Z<=4.3
+    local ring=near(p,side*23,z-8,3.2)
+    if not p.train and not p.aim and not p.release and not d.carry then
+     if line and not p.line then request(p.user,"Aim") end
+     if ring and not p.ring and d.gym>0 then request(p.user,"Train") end
+    end
+    p.line=line p.ring=ring
+   end
+   if p.aim and t>p.expire or p.release and t>p.release then stop(p) p.release=nil send(p,"Reset") end
+   if p.train then
+    local side,z=R.plot(p.plot)
+    if not near(p,side*23,z-8,4.6) then stop(p) send(p,"Reset")
+    else
+     p.phase+=math.min(.15,t-p.train)*(t<p.boost and 2 or 1)
+     p.train=t
+     if not p.hit and p.phase>=.45 then
+      p.hit=true
+      local before=R.nextZone(d.range)
+      d.range+=R.training[d.gym][3]
+      send(p,"Hit",before and before[2]<=d.range and before[1] or nil)
+     end
+     if p.phase>=R.period then p.phase-=R.period p.hit=false end
+    end
+   end
+   if t-p.tick>=1 then settle(p) send(p) end
+   if t-p.saved>=55 and not p.release and not p.aim then p.saved=t task.spawn(save,p,false) end
+   if t>=boardTime then
+    local count=0 for _ in pairs(d.index) do count+=1 end
+    for i,n in ipairs({R.rate(d),d.cash,count}) do
+     if n>=values[i] then
+      values[i]=n
+      W.boards[i].Text=({"TOP INCOME","RICHEST","MOST FOUND"})[i].."\n"..p.user.DisplayName.." • "..(i==3 and n or R.money(n))
+     end
+    end
+   end
+  end
+ end
+ if t>=boardTime then boardTime=t+3 end
+end)
+W.boards[4].Text="ANIMAL INDEX\n12 species"
+W.boards[5].Text="DAILY • Place 3 Meadow species\nWin pink stitches"
+]]></ProtectedString></Properties>
+</Item>
+</Item>
+<Item class="StarterPlayer" referent="RBX16">
+<Properties><string name="Name">StarterPlayer</string></Properties>
+<Item class="StarterPlayerScripts" referent="RBX15">
+<Properties><string name="Name">StarterPlayerScripts</string></Properties>
+<Item class="LocalScript" referent="RBX14">
+<Properties><string name="Name">Play</string><ProtectedString name="Source"><![CDATA[local S=game:GetService("ReplicatedStorage")
+local user=game.Players.LocalPlayer
+local input=game:GetService("UserInputService")
+local run=game:GetService("RunService")
+local gui=game:GetService("GuiService")
+local R=require(S:WaitForChild("Rules"))
+local A=require(S:WaitForChild("Art"))
+local D=require(S:WaitForChild("Director"))
+local audio=require(S.Audio)
+local U=require(S:WaitForChild("UI"))
+local remote=S:WaitForChild("Toss")
+local world=workspace:WaitForChild("HatThrowWorld")
+local cam=workspace.CurrentCamera
+local V,F,B=Vector3.new,CFrame.new,CFrame.Angles
+local function now() return workspace:GetServerTimeNow() end
+local function send(...) remote:FireServer(...) end
+local d,plot,side,z,lane,character,root
+local mode,started,noticeUntil="Explore",0,0
+local arrivals={}
+local nextBird,nextStep,nextBell=0,0,0
+local director,token,focus,zoom,menu,page,action,record,last,preview,quick,swap,confirm
+local boost,phase=0,0
+local moving,hidden,markers,labels={},{},{},{}
+local localWorld=A.model(workspace,"LocalAnimals")
+local highlight=Instance.new("Highlight",localWorld)
+highlight.OutlineColor=Color3.new(1,1,1) highlight.FillColor=A.color(0xFFFF65)
+highlight.DepthMode=Enum.HighlightDepthMode.Occluded highlight.Enabled=false
+local function touch() return input.PreferredInput==Enum.PreferredInput.Touch end
+local function pad() return input.PreferredInput==Enum.PreferredInput.Gamepad end
+local function notice(msg,seconds)
+ U.toast.Text=msg noticeUntil=now()+(seconds or 2.4)
+end
+local function change(m)
+ mode=m started=now() U.gui:SetAttribute("Mode",m)
+ U.hud.Visible=m=="Explore"
+ U.picker.Visible=m=="Aim" U.training.Visible=m=="Train"
+ U.bars.Visible=m=="Entry" U.cinema.Visible=m=="Luck" or m=="Throw"
+ highlight.Enabled=false
+ U.panel.Visible=m=="Menu"
+ if m~="Menu" then gui.SelectedObject=nil end
+ for _,p in markers do p.Transparency=1 end
+end
+local tour,shopTime
+local function cleanup()
+ tour=nil shopTime=nil
+ if director then director:close() director=nil end
+ for b in labels do if b.Parent then b.Enabled=true end end
+ table.clear(labels)
+ if not preview and (mode=="Throw" or mode=="Luck") then send("Done") end
+ record=nil preview=nil menu=nil focus=nil
+ change("Explore")
+
+end
+local function cinema(v,test)
+ if test then menu=nil end
+ if not director then director=D.new(character,d.settings) end
+ record=v preview=test
+ quick=not test and d.settings.Quick and not v.first and not v.special
+ for _,b in world:GetDescendants() do
+  if b:IsA("BillboardGui") and b.Enabled then labels[b]=true b.Enabled=false end
+ end
+ local roll=not test or tour==2
+ U.skip.Visible=not tour
+ U.shade.Visible=roll U.die.Visible=roll
+ U.name.Text="" U.size.Text="" U.pay.Text="" U.odds.Text="" U.word.Text=""
+ U.chip.Visible=not roll
+ U.chip.Text=v.first and "FIRST CATCH" or v.demo and "PREVIEW ×"..v.luck or "☘ LUCK ×"..v.luck
+ noticeUntil=0
+ change(roll and "Luck" or "Throw")
+end
+local function showcase(stage)
+ tour=stage
+ local v=R.reward(stage==1 and 6 or 12,stage==1 and 1 or 5,false,{6,6,stage==1 and 2 or 3})
+ v.demo=true v.z=stage==1 and 153 or 405 v.x=0
+ cinema(v,true)
+end
+local options={}
+local function option(text,fn) table.insert(options,{text,fn}) end
+local function show(name,i)
+ menu=name page=i or 1 options={}
+ local title,text,obj=name,"",nil
+ local function wrap(n) page=(page-1)%math.max(1,n)+1 end
+ 
+ if name=="Hats" then
+  wrap(#R.hats)
+  local h=R.hats[page]
+  obj=nil
+  title="HAT SHOP   •   "..h[3]
+  text=h[1].."\n"..h[3].."\n"..(d.owned[page] and "Owned" or "$"..h[2])
+  option(d.h==page and "Equipped" or d.owned[page] and "Equip" or "Buy",function() send("Hat",page) end)
+  option(page==1 and "Starspin!" or "Preview",function()
+   local v=R.reward(({1,2,8,6,12})[page],page,false,page==1 and {6,4,2} or {4,4,3})
+   v.x=math.clamp(root.Position.X,-27,27) v.z=47 v.demo=true
+   cinema(v,true)
+  end)
+  option("Showcase",function() showcase(1) end)
+ elseif name=="Index" then
+  wrap(#R.species)
+  local species=R.species[page]
+  obj=A.animal(nil,page,1)
+  title="INDEX   "..page.." / 12"
+  local function found(map,rows)
+   local t={}
+   for _,r in ipairs(rows) do if map[r[1]] then table.insert(t,r[1]) end end
+   return #t==0 and "—" or table.concat(t,", ")
+  end
+  text=species.." • $"..R.base[page].."/s\n"..R.zones[math.ceil(page/3)][1].."\n"..(d.index[species] and "Discovered" or "Unseen").."\nSizes • "..found(d.sizes,R.sizes).."\nFinishes • "..found(d.finishes,R.finishes)
+  option("Daily",function() show("Daily") end)
+ elseif name=="Daily" then
+  text="Place all 3 Meadow animals today for pink stitches!\n"
+  for j=1,3 do text..="\n"..R.species[j]..(d.daily.seen[tostring(j)] and " ✓" or "  —") end
+  if d.stitch then text..="\nPink stitches unlocked!" end
+  option("Index",function() show("Index") end)
+ elseif name=="Settings" then
+  wrap(2)
+  if page==1 then
+   text="Audio & motion\nReduced motion keeps the camera steady.\nQuick plays routine throws in 3 seconds."
+   for _,k in ipairs({"Music","SFX","Reduced","Quick"}) do
+    option(k.." "..(d.settings[k] and "ON" or "OFF"),function() send("Setting",k) end)
+   end
+  else
+   text="Luck ×1 – ×6 • 50 / 25 / 14 / 7 / 3 / 1%\nSize • 70 / 18 / 8 / 3 / 0.9 / 0.1%\nPlain / Gold / Rainbow • 96 / 3.8 / 0.2%\nLuck multiplies all except Normal and Plain before normalization."
+   option("Low FX "..(d.settings.Low and "ON" or "OFF"),function() send("Setting","Low") end)
+   if last then option("Replay",function() cinema(last,true) end) end
+  end
+ elseif name=="Dummy" or name=="Slots" then
+  local gym=name=="Dummy"
+  local tier=gym and d.gym or d.slots
+  local n=R.training[tier+1]
+  title=gym and "TRAINING" or "PEN UPGRADE"
+  text=gym and n and (n[1].." • +"..n[3].." Range / hit\n$"..n[2]) or not gym and (tier.." → "..(tier+2).." slots\n$"..R.price(tier)) or "MAX"
+  option("Buy",function() send(name,tier) end)
+ else
+  local all={}
+  if d.carry then table.insert(all,{d.carry,"Carried"}) end
+  for _,v in d.pens do table.insert(all,{v,"Pen"}) end
+  for _,v in d.bag do table.insert(all,{v,"Storage"}) end
+  wrap(#all)
+  title=name.." • "..#d.pens.."/"..d.slots.."   Storage "..#d.bag.."/"..R.storage
+  text="No animals yet"
+  if all[page] then
+   local v,loc=unpack(all[page])
+   obj=A.animal(nil,v.s,.92,v)
+   text=loc.." • "..R.title(v).."\n"..R.hats[v.h][1].." • $"..v.income.."/s"..(v.locked and "\nLOCKED" or "")
+   if name=="Sell" then
+    text..="\nSell for $"..(v.income*30).."\nLose $"..(loc=="Pen" and v.income or 0).."/s"
+    if not v.locked then
+     option(confirm==v.id and "Confirm" or "Sell",function()
+      if confirm==v.id then send("Sell",v.id,v.income*30) confirm=nil
+      else confirm=v.id show(name,page) end
+     end)
+     if confirm==v.id then text..=(v.k>=4 or v.m>1) and "\nRare sale!" or "\nAre you sure?" end
+    end
+   else
+    option(v.locked and "Unlock" or "Lock",function() send("Lock",v.id,not v.locked) end)
+    if loc~="Storage" then option("Store",function() send("Store",v.id) end) end
+    if loc~="Pen" then
+     option(#d.pens>=d.slots and "Swap" or "Place",function()
+      if #d.pens>=d.slots then swap=v.id show("Pen",d.carry and 2 or 1) else send("Place",v.id) end
+     end)
+    elseif swap then option("Swap here",function() send("Place",swap,v.id) swap=nil end) end
+   end
+  end
+ end
+ local items={}
+ for _,o in ipairs(options) do table.insert(items,o[1]) end
+ U.catalog(name=="Hats" and page or nil,d)
+ U.menu(title,text,obj,items) change("Menu")
+ if pad() then gui.SelectedObject=U.panel.Panel.Close end
+end
+local function targetAt(a,t)
+ local x,distance=R.position(a,t)
+ return V(x,-9,-distance),R.required(a,x,distance,lane)
+end
+local function available(a,t)
+ return (hidden[a.id] or 0)<t and ((d.catches==0 and a.owner==plot) or (d.catches>0 and not a.owner))
+end
+local pan,renderAt=0,0
+local function pick(point)
+ local best,near,depth=nil,math.huge,math.huge
+ for id,m in moving do
+  local a=R.targets[id]
+  if available(a,now()) then
+   local pos,on=cam:WorldToScreenPoint(m.Head.Position)
+   local dist=(point-Vector2.new(pos.X,pos.Y)).Magnitude
+   local radius=math.clamp(1.85*cam.ViewportSize.Y/math.max(1,pos.Z),touch() and 22 or 12,84)
+   if on and dist<radius and (dist<near or dist==near and pos.Z<depth) then best=id near=dist depth=pos.Z end
+  end
+ end
+ return best
+end
+local function cycleFocus(delta)
+ local list={}
+ for _,a in R.targets do
+  if available(a,now()) then
+   local _,r=targetAt(a,now())
+   if r<=d.range then table.insert(list,a.id) end
+  end
+ end
+ if #list==0 then return end
+ focus=list[((table.find(list,focus) or 0)+delta-1)%#list+1]
+ zoom=math.max(0,R.targets[focus].d-20)
+ pan=math.clamp(targetAt(R.targets[focus],now()).X,-42,42)
+ renderAt=0
+end
+local function throw()
+ if mode~="Aim" or not focus then return end
+ local a=R.targets[focus]
+ if not moving[focus] or not available(a,now()) then focus=nil return end
+ local _,visible=cam:WorldToViewportPoint(moving[focus].Head.Position)
+ if not visible then focus=nil return end
+ local _,r=targetAt(a,now())
+ if r>d.range then notice("Needs Range "..r) return end
+ change("Committed") send("Throw",focus,token)
+end
+function U.action(name)
+ shopTime=nil
+ if name:match("^Pick") and menu=="Hats" then show("Hats",U.pick(tonumber(name:sub(-1)))) return end
+ if name=="Skip" and (mode=="Throw" or mode=="Luck") then
+  tour=nil
+  director.prev=8.9
+  change("Throw") started=now()-(quick and 2.64 or 9.18)
+  U.shade.Visible=false U.die.Visible=false audio.clear()
+ elseif name=="Back" or name=="Stop" then send("Stop") cleanup()
+ elseif name=="Boost" then send("Boost")
+ elseif name=="Throw" then throw()
+ elseif name=="Interact" and action then action()
+ elseif name=="Close" then swap=nil confirm=nil cleanup()
+ elseif name=="Previous" or name=="Next" then confirm=nil show(menu,page+(name=="Next" and 1 or -1))
+ elseif name:find("Option") then local o=options[tonumber(name:sub(-1))] if o then o[2]() end
+ elseif mode=="Explore" then show(name) end
+end
+local function zoomBy(amount) zoom=math.clamp(zoom+amount,0,415) end
+local lastStick=0
+input.InputChanged:Connect(function(io,processed)
+ if mode~="Aim" or processed then return end
+ if io.UserInputType==Enum.UserInputType.MouseWheel then zoomBy(io.Position.Z*6)
+ elseif io.KeyCode==Enum.KeyCode.Thumbstick1 and io.Position.Magnitude>.6 and now()>lastStick then
+  lastStick=now()+.25 cycleFocus(io.Position.X+io.Position.Y>0 and 1 or -1)
+ end
+end)
+input.TouchSwipe:Connect(function(dir)
+ if mode=="Aim" and (dir.Name=="Left" or dir.Name=="Right") then
+  pan=math.clamp(pan+(dir.Name=="Left" and 15 or -15),-42,42)
+ end
+ if menu=="Hats" and (dir.Name=="Left" or dir.Name=="Right") then U.action(dir.Name=="Left" and "Next" or "Previous") end
+end)
+local pinch=0
+input.TouchPinch:Connect(function(_,s,_,state)
+ if mode=="Aim" then
+  if state==Enum.UserInputState.Begin then pinch=1 end
+  zoomBy((s-pinch)*30) pinch=s
+ end
+end)
+input.TouchTap:Connect(function(points,used)
+ if not used and mode=="Aim" and #points==1 then focus=pick(points[1]) end
+end)
+input.InputBegan:Connect(function(io,used)
+ local k=io.KeyCode.Name
+ if k=="ButtonB" or k=="Q" then
+  if mode=="Menu" then U.action("Close")
+  elseif mode=="Aim" or mode=="Train" or mode=="Entry" then U.action("Back")
+  elseif mode=="Throw" or mode=="Luck" then U.action("Skip") end
+  return
+ end
+ if used and k~="ButtonA" then return end
+ if mode=="Explore" then
+  if k=="E" or k=="ButtonX" then U.action("Interact")
+  elseif k=="ButtonY" then show("Pen")
+  elseif k=="DPadUp" then show("Settings")
+  elseif k=="DPadLeft" then show("Hats")
+  elseif k=="DPadRight" then show("Index") end
+ elseif mode=="Train" and (k=="ButtonA" or io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.Touch) then send("Boost")
+ elseif mode=="Aim" then
+  if k=="ButtonA" or k=="Return" then throw()
+  elseif k=="DPadLeft" or k=="DPadDown" then cycleFocus(-1)
+  elseif k=="DPadRight" or k=="DPadUp" then cycleFocus(1)
+  elseif k=="ButtonR2" or k=="ButtonL2" then zoomBy(k=="ButtonR2" and 14 or -14)
+  elseif io.UserInputType==Enum.UserInputType.MouseButton1 then
+   focus=pick(Vector2.new(io.Position.X,io.Position.Y))
+  end
+ end
+end)
+local function flight(uid,pet)
+ local player=game.Players:GetPlayerByUserId(uid)
+ local head=player and player.Character and player.Character:FindFirstChild("Head")
+ if not head then return end
+ local hat=A.hat(localWorld,pet.h,1,pet.stitch)
+ local start=head.Position+V(0,.5,0)
+ local dest=V(pet.x,-9,-pet.z)
+ local model=A.animal(localWorld,pet.s,R.sizes[pet.k][3])
+ model:PivotTo(F(dest))
+ if pet.m>1 then A.finish(model,pet.m) end
+ local at=now()
+ repeat
+  local u=math.min(1,(now()-at)/1.5)
+  hat:PivotTo(F(start:Lerp(model.Head.HatSocket.WorldPosition,u)+V(0,8*math.sin(u*math.pi),0))*B(0,math.pi*6*u,0))
+  task.wait()
+ until u>=1
+ task.wait(.7) hat:Destroy() model:Destroy()
+end
+remote.OnClientEvent:Connect(function(event,data,i,extra)
+ if event=="Flight" then
+  hidden[i]=extra.untilTime
+  if data~=user.UserId then task.spawn(flight,data,extra.pet) end
+  return
+ end
+ d=data plot=i lane=R.lane(i) side,z=R.plot(i)
+ character=user.Character root=character and character:FindFirstChild("HumanoidRootPart")
+ if event=="Reset" then cleanup()
+ elseif event=="State" and extra then notice(extra,5)
+ elseif event=="Notice" then notice(extra)
+ elseif event=="Aim" and root then
+  if director then cleanup() end
+  menu=nil
+  token=extra zoom=0 pan=lane focus=nil
+  director=D.new(character,d.settings)
+  change(d.settings.Reduced and "Aim" or "Entry") audio.play("Grip")
+ elseif event=="Retry" then change("Aim") focus=nil notice(extra)
+ elseif event=="Catch" and root then last=extra cinema(extra,false)
+ elseif event=="Train" and root then
+  if director then cleanup() end
+  menu=nil
+  director=D.new(character,d.settings)
+  phase=0 boost=0 change("Train")
+ elseif event=="Boost" then boost=extra
+ elseif event=="Hit" and mode=="Train" then
+  phase=.45
+  notice(extra and extra.." UNLOCKED!" or "+"..R.training[d.gym][3].." RANGE",extra and 2 or .38)
+  director:burst(V(side*30,4,z-8),0xFFE3A6,8) director:ring(V(side*31,4,z-8),0xFFF5BF,2.6) audio.play("Tok",.96+math.random()*.09)
+ elseif event=="Placed" or event=="Bought" then
+  if event=="Placed" and #d.pens>0 then arrivals[d.pens[#d.pens].id]=now() end
+  cleanup() audio.play("Ping") if extra then notice(extra,3.5) end
+ elseif event=="Managed" and menu then show(menu,page) end
+end)
+user.CharacterRemoving:Connect(function() send("Stop") cleanup() root=nil end)
+send("Ready")
+local function marker(i)
+ if not markers[i] then markers[i]=A.block(localWorld,V(1,.12,.42),V(),0xFFFDE5,false,true) end
+ return markers[i]
+end
+local function guide(goal,t)
+ local screen,on=cam:WorldToViewportPoint(goal+V(0,4,0))
+ local size=cam.ViewportSize
+ local x,y=screen.X/size.X,screen.Y/size.Y
+ if screen.Z<0 then x=1-x y=.84 end
+ U.arrow.Position=UDim2.fromScale(math.clamp(x,.08,.875),math.clamp(y,.23,.73)+.016*math.sin(t*6))
+ U.arrow.Rotation=on and 0 or x<.5 and 90 or -90
+ local a=V(root.Position.X,.13,root.Position.Z)
+ local b=V(goal.X,.13,goal.Z)
+ for j=1,8 do
+  local u=(j-1+t*1.5%1)/8
+  for n=-1,1,2 do
+   local p=marker(2*j+(n-1)/2)
+   p.Transparency=math.min(.95,u*.84)
+   if (a-b).Magnitude>.3 then p.CFrame=CFrame.lookAt(a:Lerp(b,u),b)*F(n*.53,0,.15)*B(0,-n*.54,0) end
+  end
+ end
+end
+local function explore(t)
+ local pos=root.Position
+ local function near(x,y,r) return (pos-V(x,3,y)).Magnitude<r end
+ if t>nextBird then nextBird=t+11 audio.play("Bird",1,"Ambience") end
+ if root.AssemblyLinearVelocity.Magnitude>5 and t>nextStep then nextStep=t+.36 audio.play("Step",.9+math.random()*.15,"Ambience") end
+ if near(-47,5,10) and t>nextBell then nextBell=t+20 audio.play("Bell",1,"Ambience") end
+ local goal=R.step(d)
+ U.cash.Text=R.money(d.cash).."\n+"..R.money(R.rate(d)).."/s"
+ U.range.Text="RANGE "..d.range
+ U.goal.Text=goal
+ local target=V(lane,0,2)
+ if d.carry then target=V(side*31,0,z)
+ elseif d.catches>0 and d.gym==0 then target=V(side*31,0,z-8)
+ elseif d.catches>0 and d.range<9 then target=V(side*23,0,z-8) end
+ U.arrow.Visible=goal~=""
+ if goal~="" then guide(target,t) else for _,p in markers do p.Transparency=1 end end
+ local line=pos.Z<=4.3 and pos.Z>0 and math.abs(pos.X)<22
+
+
+ local ring=near(side*23,z-8,3.2)
+
+
+ action=nil
+ local function prompt(text,fn)
+  U.prompt.Text=(touch() and "" or pad() and "X • " or "E • ")..text action=fn
+ end
+ if near(side*31,z,6.2) then
+  if d.carry and #d.pens<d.slots then prompt("PLACE",function() send("Place",d.carry.id) end)
+  else prompt("MANAGE PEN",function() show("Pen") end) end
+ elseif near(side*31,z-8,6.7) and d.gym<4 and not d.carry then
+  local n=R.training[d.gym+1]
+  prompt(n[1].." • "..R.money(n[2]),function() show("Dummy") end)
+ elseif ring and d.gym>0 and not d.carry then prompt("TRAIN",function() send("Train") end)
+ elseif near(side*31,z+8,6) and d.slots<R.limit then prompt("ADD SLOTS",function() show("Slots") end)
+ elseif near(-47,5,12) then prompt("HAT SHOP",function() show("Hats") end)
+ elseif near(47,5,12) then prompt("SELL",function() show("Sell") end)
+ elseif near(23,122,12) then prompt("INDEX",function() show("Index") end)
+ elseif near(46,122,12) then prompt("DAILY",function() show("Daily") end)
+ elseif line and not d.carry then prompt("AIM",function() send("Aim") end) end
+ U.prompt.Visible=action~=nil
+end
+local function aim(t,dt)
+ if input:IsKeyDown(Enum.KeyCode.W) then zoomBy(dt*42) elseif input:IsKeyDown(Enum.KeyCode.S) then zoomBy(-dt*42) end
+ local narrow=math.max(1,cam.ViewportSize.Y/cam.ViewportSize.X)
+ local horizontal=(input:IsKeyDown(Enum.KeyCode.D) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
+ pan=math.clamp(pan+horizontal*dt*32,-42,42)
+ director:look(V(pan,34*narrow,15-zoom),V(pan,-6,-17-zoom),57)
+ U.aim.Text=focus and ("TARGET  •  "..string.upper(R.species[R.targets[focus].s])) or "CHOOSE YOUR ANIMAL"
+ local nextZ=R.nextZone(d.range)
+ U.limit.Text=R.range(d.range).." STUDS"..(nextZ and "  •  NEXT "..string.upper(nextZ[1]).." AT "..nextZ[2].." RANGE" or "")
+ U.hint.Text=touch() and "Tap to pick • Swipe to pan • Pinch to zoom" or pad() and "D-pad • Select    LT / RT • Zoom" or "WASD to aim • Click to pick"
+ U.back.Text=touch() and "Back" or pad() and "B • Back" or "Q • Back"
+ U.confirm.Text=pad() and "A • Throw" or touch() and "THROW" or "THROW  [ENTER]"
+ U.confirm.Visible=false
+ local id=focus
+ highlight.Enabled=false U.focus.Visible=false
+ if id and moving[id] and available(R.targets[id],t) and select(2,cam:WorldToViewportPoint(moving[id].Head.Position)) then
+  local a=R.targets[id]
+  local pos,r=targetAt(a,t)
+  local screen,on=cam:WorldToViewportPoint(pos+V(0,5,0))
+  local lock=r>d.range
+  U.confirm.Visible=not lock
+  highlight.Enabled=true highlight.Adornee=moving[id]
+  highlight.OutlineColor=A.color(lock and 0xFFD238 or 0xFFFFFF)
+  highlight.FillTransparency=.75+.18*math.sin(t*6)
+  U.focus.Visible=on
+  U.focus.Position=UDim2.fromOffset(screen.X-U.gui.AbsolutePosition.X,screen.Y-U.gui.AbsolutePosition.Y-14)
+  U.focus.Text=(lock and "🔒 Range "..r or "SELECTED").." ▼"
+ else focus=nil end
+ local radius=R.range(d.range)
+ for j=1,49 do
+  local p=marker(j)
+  local angle=(j-25)*math.min(1.36,52/radius)/24
+  p.CFrame=F(lane,-8.83,0)*B(0,angle,0)*F(0,0,-radius)
+  p.Size=V(math.min(radius*.036,1.36),.13,.39) p.Transparency=.14
+ end
+end
+local bases=setmetatable({},{__mode="k"})
+local function residents(t)
+ local gate=world.Plots:FindFirstChild("Plot"..plot)
+ if not gate then return end
+ local list=gate:FindFirstChild("Residents")
+ if not list then return end
+ for i,m in list:GetChildren() do
+  if not bases[m] then bases[m]=m:GetPivot() end
+  local home=bases[m]
+  local start=arrivals[m:GetAttribute("CatchId")]
+  local u=math.clamp((t-(start or 0))/1.65,0,1)
+  local walk=math.sin(t*9+i)
+  local pos=F(side*33,0,z)*B(0,side*math.pi/2,0)
+  m:PivotTo(pos:Lerp(home,u)*F(0,math.abs(walk)*(.04+.17*(1-u)),0)*B(0,.16*math.sin(t+i),walk*(.035+.12*(1-u))))
+ end
+end
+local function animals(t)
+ if t<renderAt then return end
+ residents(t)
+ renderAt=t+(d.settings.Low and .065 or .035)
+ local center=(mode=="Aim" or mode=="Committed") and zoom or 0
+ for id,a in R.targets do
+  local m=moving[id]
+  local show=available(a,t) and math.abs(a.d-center)<(d.settings.Low and 58 or 92)
+  if mode=="Throw" or mode=="Luck" then show=false end
+  if show then
+   if not m then m=A.animal(localWorld,a.s,1) moving[id]=m end
+   local pos,r=targetAt(a,t)
+   local f=math.sin(t*5+id)
+   m:PivotTo(F(pos+V(0,.21*math.abs(f),0))*B(0,a.x and f*.24 or id%2==0 and 1.2 or -1.2,.075*f))
+   local lock=r>d.range
+   if m:GetAttribute("Locked")~=lock then
+    m:SetAttribute("Locked",lock)
+    for _,part in m:GetChildren() do part.LocalTransparencyModifier=lock and .48 or 0 end
+   end
+   for _,part in m:GetChildren() do
+    if part.Name=="Eye" or part.Name=="Glint" then part.Transparency=(t+id*.37)%4.2<.13 and 1 or 0 end
+   end
+  elseif m then m:Destroy() moving[id]=nil end
+ end
+ local cap=world.Plaza:FindFirstChild("ShopCap")
+ if cap then cap:PivotTo(F(-47,7+.23*math.sin(t*2),5)*B(0,t,0)) end
+end
+local function draw(dt)
+ if not d then return end
+ if not root or not root.Parent then character=user.Character root=character and character:FindFirstChild("HumanoidRootPart") end
+ if not root then return end
+ local t=now()
+ local elapsed=t-started
+ U.toast.Visible=t<noticeUntil
+ audio.mix(d.settings,mode,dt,director)
+ animals(t)
+ if mode=="Explore" then explore(t)
+ elseif mode=="Menu" then
+  U.rotate(d.settings.Reduced and 0 or t)
+  if shopTime and menu=="Hats" then
+   local nextPage=math.min(#R.hats,1+math.floor((t-shopTime)/1.25))
+   if nextPage~=page then show("Hats",nextPage) audio.play("Tick") end
+   if t-shopTime>=6.7 then shopTime=nil end
+  end
+ elseif mode=="Entry" then
+  director:flip(elapsed)
+  if elapsed>=1.15 then change("Aim") end
+ elseif mode=="Aim" then aim(t,dt)
+ elseif mode=="Train" then
+  phase=(phase+dt*(boost>t and 2 or 1))%R.period
+  director:train(phase,d,world.Plots["Plot"..plot]:FindFirstChild("Dummy"))
+  local nextZ=R.nextZone(d.range)
+  U.power.Text="RANGE "..d.range..(nextZ and " / "..nextZ[2] or "  ★")
+  U.bar.Size=UDim2.fromScale(nextZ and d.range/nextZ[2] or 1,1)
+  U.boost.Text=boost>t and string.format("2×  %.1fs",boost-t) or pad() and "A • 2× SPEED" or "TAP FOR 2× SPEED"
+  U.stop.Text=d.range>=9 and "STOP • THROW AGAIN!" or "STOP"
+ elseif mode=="Luck" then
+  local spin=tour and 2.4 or quick and .47 or .82
+  local n=U.roll(record,elapsed/spin,d.settings.Reduced or record.first)
+  if n~=director.tick then director.tick=n audio.play(n==0 and "Bell" or "Tick") end
+  if elapsed>=spin+.27 then
+   U.die.Visible=false U.shade.Visible=false U.chip.Visible=true change("Throw")
+  end
+ elseif mode=="Throw" then
+  local u=elapsed
+  if quick then
+   if elapsed<.45 then u=elapsed*2.34/.45
+   elseif elapsed<1 then u=2.34+(elapsed-.45)*1.22/.55
+   elseif elapsed<1.65 then u=3.56+(elapsed-1)*2.76/.65
+   elseif elapsed<2 then u=6.32+(elapsed-1.65)*1.32/.35
+   else u=7.64+(elapsed-2)*2.36 end
+  elseif tour==1 then
+   if elapsed<2.34 then u=elapsed
+   elseif elapsed<4.5 then u=2.34+(elapsed-2.34)*1.22/2.16
+   elseif elapsed<9.5 then u=3.56+(elapsed-4.5)*2.76/5
+   elseif elapsed<11.5 then u=6.32+(elapsed-9.5)*1.32/2
+   else u=7.64+(elapsed-11.5)*2.36/2.9 end
+  elseif tour==2 then
+   if elapsed<.33 then u=elapsed*2.34/.33
+   elseif elapsed<4.73 then u=2.34+(elapsed-.33)*3.98/4.4
+   elseif elapsed<7.13 then u=6.32+(elapsed-4.73)*1.32/2.4
+   else u=7.64+(elapsed-7.13)*2.36/3.3 end
+  end
+  local word,col=director:shot(record,u,quick)
+  U.word.Text=word U.word.TextColor3=A.color(col)
+  if u>=3.56 and u<7.64 then
+   U.chip.Text=(record.demo and "PREVIEW  •  " or "")..(record.first and "FIRST CATCH" or "☘ LUCK ×"..record.luck)
+   if u>=6.32 and (record.k>=4 or record.m>1) then
+    U.word.Text=record.m==3 and "RAINBOW CATCH!" or record.m==2 and "GOLD CATCH!" or "RARE CATCH!"
+    U.word.TextColor3=A.color(record.m==3 and 0xDE94FF or 0xFFD84A)
+   end
+  end
+  if u>=7.64 then U.reward(record,u,d.settings.Reduced) end
+  if u>=10 then
+   local stage=tour
+   cleanup()
+   if stage==1 then showcase(2)
+   elseif stage==2 then show("Hats",1) shopTime=t end
+  end
+ end
+end
+change("Explore")
+run:BindToRenderStep("HatThrow",Enum.RenderPriority.Camera.Value+1,function(dt)
+ local ok,err=pcall(draw,dt)
+ if not ok then
+  warn(err)
+  if director then send("Stop") cleanup() end
+ end
+end)
+]]></ProtectedString></Properties>
+</Item>
+</Item>
+</Item>
+</roblox>

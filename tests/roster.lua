@@ -1,0 +1,46 @@
+-- Run in a temporary Studio test client with the fixture described in README.
+local user=game.Players.LocalPlayer
+local remote=game.ReplicatedStorage:WaitForChild("Toss")
+local R=require(game.ReplicatedStorage.Rules)
+local d,plot
+remote.OnClientEvent:Connect(function(e,data,i)
+ if e~="Flight" then d=data plot=i end
+end)
+local function send(...)
+ remote:FireServer(...)
+ task.wait(.36)
+end
+local function go(x,z)
+ user.Character:PivotTo(CFrame.new(x,3,z)) task.wait(.6)
+end
+send("Ready")
+repeat task.wait() until d and user.Character and user.Character:FindFirstChild("TossHat")
+local side,z=R.plot(plot)
+assert(#d.pens==8 and R.rate(d)==24 and d.carry.id=="9")
+go(-side*31,z)
+send("Store","9")
+assert(d.carry)
+go(side*31,z)
+send("Store","9")
+assert(not d.carry and #d.bag==1 and R.rate(d)==24)
+send("Place","9","1")
+assert(d.bag[1].id=="1" and d.pens[8].id=="9")
+send("Lock","9",true)
+go(47,9)
+send("Sell","9",90)
+assert(#d.pens==8)
+go(side*31,z+8)
+local cash=d.cash
+send("Slots",8)
+send("Slots",8)
+assert(d.slots==10 and cash-d.cash>21000 and cash-d.cash<=21400)
+go(side*31,z)
+send("Place","1")
+assert(#d.pens==9 and R.rate(d)==27)
+send("Lock","9",false)
+go(47,9)
+local prev=d.cash
+send("Sell","9",90)
+send("Sell","9",90)
+assert(#d.pens==8 and R.rate(d)==24 and d.cash>=prev+90 and d.cash<prev+180)
+print("ROSTER PASSED")
