@@ -51,4 +51,36 @@ for i=1,R.players do
   assert(R.required(a,x,z,R.lane(i))==4)
  end
 end
-return "Economy, migration, retries, session lease, offline, pending and tutorial reach passed"
+local sum=0
+for i,luck in ipairs(R.multipliers) do
+ sum+=R.luck[i]
+ local normal=R.reward(18,8,false,{luck,6,3})
+ local perfect=R.reward(18,8,false,{luck,6,3},true)
+ assert(normal.luck==luck and not normal.perfect)
+ assert(perfect.luck==R.multipliers[math.min(i+1,#R.multipliers)])
+ assert(perfect.perfect==(i<#R.multipliers))
+ assert(perfect.odds<=normal.odds and perfect.income==78400)
+end
+assert(math.abs(sum-100)<.0001 and select(2,R.beat(1.2)) and not select(2,R.beat(0)))
+local oldData=P.fresh()
+oldData.owned={true,false,true,false,true}
+oldData.h=5
+store.v2={version=2,saved=t,data=oldData}
+local expanded=api.load("v2","X")
+assert(#expanded.owned==#R.hats and expanded.owned[5] and not expanded.owned[8])
+expanded.h=8 expanded.owned[8]=true
+expanded.carry=R.reward(18,8,false,{20,6,3}) expanded.carry.id="dragon"
+assert(api.save("v2","X",expanded,true))
+local restored=api.load("v2","Y")
+assert(restored.h==8 and restored.carry.s==18 and restored.carry.luck==20)
+for s in ipairs(R.species) do
+ local appears=false
+ for _,a in ipairs(R.targets) do
+  if a.s==s and not a.owner then
+   assert(a.d<R.lastDepth and R.required(a,0,a.d,0)>=R.zone(s)[2])
+   appears=true
+  end
+ end
+ assert(appears)
+end
+return "Expanded save, nine luck tiers, 18 species, economy, migration, retries, session lease, offline, pending and tutorial reach passed"

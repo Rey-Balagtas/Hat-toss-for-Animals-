@@ -30,7 +30,15 @@ local function pad() return input.PreferredInput==Enum.PreferredInput.Gamepad en
 local function notice(msg,seconds)
  U.toast.Text=msg noticeUntil=now()+(seconds or 2.4)
 end
+local faded={}
+local function clearTrainingView()
+ for part,value in pairs(faded) do
+  if part.Parent then part.LocalTransparencyModifier=value end
+ end
+ table.clear(faded)
+end
 local function change(m)
+ if mode=="Train" and m~="Train" then clearTrainingView() end
  mode=m started=now() U.gui:SetAttribute("Mode",m)
  U.hud.Visible=m=="Explore"
  U.picker.Visible=m=="Aim" U.training.Visible=m=="Train"
@@ -62,7 +70,7 @@ local function cinema(v,test)
  local roll=not test or tour==2
  U.skip.Visible=not tour
  U.shade.Visible=roll U.die.Visible=roll
- U.name.Text="" U.size.Text="" U.pay.Text="" U.odds.Text="" U.word.Text=""
+ U.prize.Visible=false U.name.Text="" U.size.Text="" U.pay.Text="" U.odds.Text="" U.word.Text=""
  U.chip.Visible=not roll
  U.chip.Text=v.first and "FIRST CATCH" or v.demo and "PREVIEW ×"..v.luck or "☘ LUCK ×"..v.luck
  noticeUntil=0
@@ -90,7 +98,7 @@ local function show(name,i)
   text=h[1].."\n"..h[3].."\n"..(d.owned[page] and "Owned" or "$"..h[2])
   option(d.h==page and "Equipped" or d.owned[page] and "Equip" or "Buy",function() send("Hat",page) end)
   option(page==1 and "Starspin!" or "Preview",function()
-   local v=R.reward(({1,2,8,6,12})[page],page,false,page==1 and {6,4,2} or {4,4,3})
+   local v=R.reward(({1,2,8,6,12,16,17,18})[page],page,false,page==1 and {6,4,2} or {R.multipliers[page+1],4,3})
    v.x=math.clamp(root.Position.X,-27,27) v.z=47 v.demo=true
    cinema(v,true)
   end)
@@ -99,16 +107,16 @@ local function show(name,i)
   wrap(#R.species)
   local species=R.species[page]
   obj=A.animal(nil,page,1)
-  title="INDEX   "..page.." / 12"
+  title="INDEX   "..page.." / "..#R.species
   local function found(map,rows)
    local t={}
    for _,r in ipairs(rows) do if map[r[1]] then table.insert(t,r[1]) end end
    return #t==0 and "—" or table.concat(t,", ")
   end
-  text=species.." • $"..R.base[page].."/s\n"..R.zones[math.ceil(page/3)][1].."\n"..(d.index[species] and "Discovered" or "Unseen").."\nSizes • "..found(d.sizes,R.sizes).."\nFinishes • "..found(d.finishes,R.finishes)
+  text=species.." • $"..R.base[page].."/s\n"..R.zone(page)[1].."\n"..(d.index[species] and "Discovered" or "Unseen").."\nSizes • "..found(d.sizes,R.sizes).."\nFinishes • "..found(d.finishes,R.finishes)
   option("Daily",function() show("Daily") end)
  elseif name=="Daily" then
-  text="Place all 3 Meadow animals today for pink stitches!\n"
+  text="Place all 3 Daisy Downs animals today for pink stitches!\n"
   for j=1,3 do text..="\n"..R.species[j]..(d.daily.seen[tostring(j)] and " ✓" or "  —") end
   if d.stitch then text..="\nPink stitches unlocked!" end
   option("Index",function() show("Index") end)
@@ -120,7 +128,9 @@ local function show(name,i)
     option(k.." "..(d.settings[k] and "ON" or "OFF"),function() send("Setting",k) end)
    end
   else
-   text="Luck ×1 – ×6 • 50 / 25 / 14 / 7 / 3 / 1%\nSize • 70 / 18 / 8 / 3 / 0.9 / 0.1%\nPlain / Gold / Rainbow • 96 / 3.8 / 0.2%\nLuck multiplies all except Normal and Plain before normalization."
+   local odds={}
+   for i,m in ipairs(R.multipliers) do odds[i]="×"..m.." ("..R.luck[i].."%)" end
+   text="Base luck  •  "..table.concat(odds,"   ").."\nPerfect throws move up one tier, capped at ×20.\nSize weights  •  70 / 18 / 8 / 3 / 0.9 / 0.1\nPlain / Gold / Rainbow  •  96 / 3.8 / 0.2\nLuck multiplies all weights except Normal and Plain."
    option("Low FX "..(d.settings.Low and "ON" or "OFF"),function() send("Setting","Low") end)
    if last then option("Replay",function() cinema(last,true) end) end
   end
@@ -232,7 +242,7 @@ function U.action(name)
  elseif name:find("Option") then local o=options[tonumber(name:sub(-1))] if o then o[2]() end
  elseif mode=="Explore" then show(name) end
 end
-local function zoomBy(amount) zoom=math.clamp(zoom+amount,0,415) end
+local function zoomBy(amount) zoom=math.clamp(zoom+amount,0,R.lastDepth-15) end
 local lastStick=0
 input.InputChanged:Connect(function(io,processed)
  if mode~="Aim" or processed then return end
@@ -315,7 +325,7 @@ remote.OnClientEvent:Connect(function(event,data,i,extra)
  elseif event=="Aim" and root then
   if director then cleanup() end
   menu=nil
-  token=extra zoom=0 pan=lane focus=nil
+  token=extra zoom=0 pan=lane focus=d.catches==0 and plot or nil
   director=D.new(character,d.settings)
   change(d.settings.Reduced and "Aim" or "Entry") audio.play("Grip")
  elseif event=="Retry" then change("Aim") focus=nil notice(extra)
@@ -368,7 +378,12 @@ local function explore(t)
  local goal=R.step(d)
  U.cash.Text=R.money(d.cash).."\n+"..R.money(R.rate(d)).."/s"
  U.range.Text="★  RANGE "..d.range
- U.goal.Text=goal
+ local nextZone=R.nextZone(d.range)
+ local discovered=0
+ for _,species in ipairs(R.species) do if d.index[species] then discovered+=1 end end
+ U.collection.Text="★ "..discovered.." / "..#R.species
+ U.goal.Text=goal~="" and goal or nextZone and string.upper(nextZone[1]).."   •   "..d.range.." / "..nextZone[2] or "SUNSET ISLES   •   UNLOCKED"
+ U.progress.Size=UDim2.fromScale(math.clamp(d.catches<2 and (d.carry and .75 or d.catches==0 and .15 or .5) or nextZone and d.range/nextZone[2] or 1,0,1),1)
  local target=V(lane,0,2)
  if d.carry then target=V(plotX,0,z)
  elseif d.catches>0 and d.gym==0 then target=V(plotX,0,z-8)
@@ -430,9 +445,21 @@ local function aim(t,dt)
   highlight.OutlineColor=A.color(lock and 0xFFD238 or 0xFFFFFF)
   highlight.FillTransparency=.75+.18*math.sin(t*6)
   U.focus.Visible=on
-  U.focus.Position=UDim2.fromOffset(screen.X-U.gui.AbsolutePosition.X,screen.Y-U.gui.AbsolutePosition.Y-14)
-  U.focus.Text=(lock and "🔒 Range "..r or "SELECTED").." ▼"
+  U.focus.Position=UDim2.fromOffset(math.clamp(screen.X-U.gui.AbsolutePosition.X,U.gui.AbsoluteSize.X*.17,U.gui.AbsoluteSize.X*.83),math.max(U.gui.AbsoluteSize.Y*.26,screen.Y-U.gui.AbsolutePosition.Y-20))
+  U.focus.Text=(lock and "RANGE "..r.." NEEDED" or d.catches==0 and "FIRST CATCH" or R.money(R.base[a.s]).."/s BASE").." ▼"
  else focus=nil end
+ U.timing(t,U.confirm.Visible and d.catches>0,d.settings.Reduced)
+ for j=1,16 do
+  local p=marker(j+49)
+  if U.focus.Visible then
+   local angle=j*math.pi/8+(d.settings.Reduced and 0 or t*.95)
+   local center=moving[id]:GetPivot().Position
+   p.CFrame=F(center.X,-8.84,center.Z)*B(0,angle,0)*F(0,0,2.2)
+   p.Size=V(.67,.12,.14)
+   p.Color=A.color(not U.confirm.Visible and 0xFF6334 or d.catches>0 and select(2,R.beat(t)) and 0x34FFA0 or 0xFFEE6C)
+   p.Transparency=0
+  else p.Transparency=1 end
+ end
  local radius=R.range(d.range)
  for j=1,49 do
   local p=marker(j)
@@ -448,6 +475,14 @@ local function residents(t)
  local list=gate:FindFirstChild("Residents")
  if not list then return end
  for i,m in list:GetChildren() do
+  if mode=="Train" and not faded[m.Head] then
+   for _,part in m:GetDescendants() do
+    if part:IsA("BasePart") then
+     faded[part]=part.LocalTransparencyModifier
+     part.LocalTransparencyModifier=1
+    end
+   end
+  end
   if not bases[m] then bases[m]=m:GetPivot() end
   local home=bases[m]
   local start=arrivals[m:GetAttribute("CatchId")]
@@ -498,7 +533,7 @@ local function draw(dt)
  elseif mode=="Menu" then
   U.rotate(d.settings.Reduced and 0 or t)
   if shopTime and menu=="Hats" then
-   local nextPage=math.min(#R.hats,1+math.floor((t-shopTime)/1.25))
+   local nextPage=math.min(#R.hats,1+math.floor((t-shopTime)/.81))
    if nextPage~=page then show("Hats",nextPage) audio.play("Tick") end
    if t-shopTime>=6.7 then shopTime=nil end
   end
@@ -515,7 +550,7 @@ local function draw(dt)
   U.boost.Text=boost>t and string.format("2×  %.1fs",boost-t) or pad() and "A • 2× SPEED" or "TAP FOR 2× SPEED"
   U.stop.Text=d.range>=9 and "STOP • THROW AGAIN!" or "STOP"
  elseif mode=="Luck" then
-  local spin=tour and 2.4 or quick and .47 or .82
+  local spin=tour and 2.4 or record.first and .23 or quick and .58 or 1.04
   local n=U.roll(record,elapsed/spin,d.settings.Reduced or record.first)
   if n~=director.tick then director.tick=n audio.play(n==0 and "Bell" or "Tick") end
   if elapsed>=spin+.27 then
@@ -543,14 +578,15 @@ local function draw(dt)
   end
   local word,col=director:shot(record,u,quick)
   U.word.Text=word U.word.TextColor3=A.color(col)
+  if u<3.56 and not record.first then U.chip.Text=(record.demo and "PREVIEW  •  " or "")..(record.perfect and "PERFECT • ×" or "LUCK ×")..record.luck end
   if u>=3.56 and u<7.64 then
-   U.chip.Text=(record.demo and "PREVIEW  •  " or "")..(record.first and "FIRST CATCH" or "☘ LUCK ×"..record.luck)
+   U.chip.Text=(record.demo and "PREVIEW  •  " or "")..(record.first and "FIRST CATCH" or (record.perfect and "PERFECT • ×" or "LUCK ×")..record.luck)
    if u>=6.32 and (record.k>=4 or record.m>1) then
     U.word.Text=record.m==3 and "RAINBOW CATCH!" or record.m==2 and "GOLD CATCH!" or "RARE CATCH!"
     U.word.TextColor3=A.color(record.m==3 and 0xDE94FF or 0xFFD84A)
    end
   end
-  if u>=7.64 then U.reward(record,u,d.settings.Reduced) end
+  if u>=7.64 then U.word.Text="" U.reward(record,u,d.settings.Reduced) end
   if u>=10 then
    local stage=tour
    cleanup()

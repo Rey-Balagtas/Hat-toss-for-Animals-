@@ -4,6 +4,18 @@ Act as the Roblox gameplay engineer, cinematic animator, UI designer and sound d
 
 The moment I want players to remember is **the last half-turn of the brim**. A tiny cap leaves my hand, skips across the landscape, circles a creature that keeps getting bigger, then somehow fits it perfectly. The animal looks up, the cap drops over its eyes, and it nudges the brim up to grin at me. I should want to throw again just to see what the next animal does.
 
+## Use my current skills to improve the existing hat game
+
+**Hats are the entire mechanic.** Knife_For_Animals.mp4 supplies the rhythm, camera energy and contrast between throws and reveals. Keep the player wearing, throwing, collecting and equipping hats throughout. The catch happens when the spinning brim settles on the animal. Preserve that payoff in every mode.
+
+1. Discover the skills installed at execution time. Read each relevant SKILL.md as its phase begins. Use roblox-project-intake and roblox-game-pipeline to recover the existing brief and identify unfinished work. Use roblox-dev-workflow and roblox-studio-mcp to locate the correct test place and check current Studio guidance.
+2. Use video-tool:video-understanding when available to compare the supplied clip, HatToss-Showcase.mp4 and a fresh recording of the playable build. At release, chase, growth, landing and reward, compare screen position, speed, framing and sound. Identify the three most visible gaps and fix them. If footage is inaccessible, use the timing below and report the limitation.
+3. Start with one complete Sun Chick throw. Use roblox-character-motion, roblox-characters-animation, roblox-physics and roblox-cinematics. Scrub the handoff from head to fingers, release, bank, orbit and final half-turn. Verify one continuous hat with no duplicates, floating grip or sudden position jumps. Use roblox-character-design to fit each brim around ears and horns. Give every body type a distinct response.
+4. Use roblox-world-building, roblox-feel-audio-vfx and roblox-audio to keep the brim readable against terrain. Let the last stitch pull tight in near silence. Time the reward chord to the first frame of contact. Respect audio and reduced-motion settings.
+5. Use roblox-input, roblox-ui, roblox-ui-mobile and roblox-ui-typography for targeting, rewards and the Hat Shop. Verify that the hat selected in the shop appears on the player, leaves their hand and lands on the next animal. Check touch, keyboard, mouse and controller.
+6. Use roblox-networking, roblox-security and roblox-data-saves to preserve existing inventory IDs, saved hats and server outcomes. Follow one catch through placement, earnings, Wood purchase, training to Range 9 and the next throw. Skip, replay and reconnect must never duplicate a reward.
+7. Use roblox-testing, roblox-performance and roblox-code-review before delivery. Run node build.mjs --check after building. Run the applicable tests in tests/ in their intended environments on disposable copies. Check 20 consecutive throws for leftover trails, sounds, camera changes and connections. Compare a fresh recording against the reference, fix the biggest remaining visible issue and retest. Separate new results from historical README results.
+
 ## Start in the existing project
 
 Read README.md and inspect src/Rules.lua, Art.lua, Director.lua, Audio.lua, UI.lua, Play.client.lua, Game.server.lua and the build script. Work in the current source tree. Preserve the working game, saves, tutorial, targeting, training, plots, passive income, controls and existing settings. Keep legacy and the isolated preview separate. Build the playable place from source. Deliver the implementation and test results.

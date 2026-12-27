@@ -148,9 +148,10 @@ local function launch(p,id,token)
  if R.required(a,x,z,lane)>d.range then retry() return end
  claims[id]=math.huge
  p.aim=nil
- local v=R.reward(a.s,d.h,first)
+ local _,perfect=R.beat(t-math.clamp(p.user:GetNetworkPing(),0,.18))
+ local v=R.reward(a.s,d.h,first,nil,perfect)
  v.id=guid() v.x=x v.z=z v.lane=lane v.seed=math.random(1,999999) v.stitch=d.stitch
- v.special=not first and not d.special and (v.m>1 or v.k>=4 or v.luck==6)
+ v.special=not first and not d.special and (v.m>1 or v.k>=4 or v.luck>=6)
  if v.special then d.special=true end
  d.carry=v d.catches+=1
  d.index[v.name]=true d.sizes[R.sizes[v.k][1]]=true d.finishes[R.finishes[v.m][1]]=true
@@ -314,5 +315,5 @@ Run.Heartbeat:Connect(function()
  end
  if t>=boardTime then boardTime=t+3 end
 end)
-W.boards[4].Text="ANIMAL INDEX\n12 species"
-W.boards[5].Text="DAILY • Place 3 Meadow species\nWin pink stitches"
+W.boards[4].Text="ANIMAL INDEX\n"..#R.species.." species"
+W.boards[5].Text="DAILY • Place 3 Daisy Downs species\nWin pink stitches"

@@ -1,4 +1,5 @@
 local Profiles={}
+local catalog=require(game.ReplicatedStorage.Rules)
 local function copy(v)
  if type(v)~="table" then return v end
  local t={}
@@ -6,7 +7,9 @@ local function copy(v)
  return t
 end
 function Profiles.fresh()
- return {cash=0,range=4,gym=0,h=1,owned={true,false,false,false,false},slots=8,bag={},pens={},index={},sizes={},finishes={},catches=0,
+ local owned=table.create(#catalog.hats,false)
+ owned[1]=true
+ return {cash=0,range=4,gym=0,h=1,owned=owned,slots=8,bag={},pens={},index={},sizes={},finishes={},catches=0,
  settings={Music=true,SFX=true,Reduced=false,Quick=true,Low=false},daily={day=0,seen={}}}
 end
 local function migrate(old,R)
@@ -37,12 +40,12 @@ local function migrate(old,R)
  return d
 end
 local function valid(d)
- if type(d)~="table" or type(d.cash)~="number" or d.cash<0 or type(d.settings)~="table" or not d.owned[d.h]
+ if type(d)~="table" or type(d.cash)~="number" or d.cash<0 or type(d.settings)~="table" or type(d.owned)~="table" or not catalog.hats[d.h] or not d.owned[d.h]
   or d.range<4 or d.slots<8 or #d.pens>d.slots or #d.bag>30 then return false end
  local ids={}
  for _,list in ipairs({d.pens,d.bag,{d.carry}}) do
   for _,p in ipairs(list) do
-   if ids[p.id] or not d.owned[p.h] or p.income<=0 or p.s<1 or p.s>12 then return false end
+   if ids[p.id] or not d.owned[p.h] or p.income<=0 or not catalog.species[p.s] or not catalog.hats[p.h] then return false end
    ids[p.id]=true
   end
  end
@@ -73,6 +76,7 @@ function Profiles.new(R,store,clock,pause)
    end
    local d=old and (old.version==1 and migrate(old.data,R) or copy(old.data)) or Profiles.fresh()
    if not valid(d) then return nil end
+   for i=1,#R.hats do if d.owned[i]==nil then d.owned[i]=false end end
    local seconds=old and math.clamp(t-old.saved,0,28800) or 0
    local offline=math.floor(seconds*R.rate(d)*.25)
    d.cash+=offline

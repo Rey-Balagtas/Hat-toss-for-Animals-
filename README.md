@@ -6,11 +6,33 @@ The original place, scripts, instructions and old tests are in `legacy/`. The or
 
 ## How to play
 
-Walk to the yellow line. The crosshair is a guide. Select an animal directly and use Throw to confirm. Pick a Sun Chick, Cotton Bunny or Dapple Calf. WASD moves the camera. Click an animal to select it, then click Throw or press Enter. On touch, swipe to pan, pinch to zoom and tap to pick before pressing Throw. On controller use the D-pad to select, triggers to zoom and A to confirm. Click another animal to change your selection. Q, Back or B cancels targeting. Skip becomes available after the server commits a result.
+Walk to the yellow line. The Sun Chick is selected on your first visit. The crosshair is a guide. Select an animal directly and use Throw to confirm. Pick a Sun Chick, Cotton Bunny or Dapple Calf. WASD moves the camera. Click an animal to select it, then click Throw or press Enter. On touch, swipe to pan, pinch to zoom and tap to pick before pressing Throw. On controller use the D-pad to select, triggers to zoom and A to confirm. Click another animal to change your selection. Q, Back or B cancels targeting. Skip becomes available after the server commits a result.
 
 Follow the arrows to your own green gate. Use E, the on-screen action or X to place your animal. Buy Wood for $1 at the yellow stand and step into the blue training ring. Tap, click or press A for a short 2× speed boost. Stop after five hits to reach Range 9. Return to the line to select a bunny or chick. Only placed animals earn.
 
 Manage animals at your gate. Use the left stall for purchases and the right stall for sales. Use Settings to toggle music, effects, reduced motion or Quick. Turn Quick off for Full. The second settings page has odds, low effects and a replay of the most recent catch this session. Hat previews and replays only change local presentation.
+
+## Field and luck
+
+The collection has eight hats and eighteen species. Try Frog Hood, Comet Visor and Solar Crown from the last three shop cards. Hat powers change the throw presentation. All hats use the same reward table.
+
+| Region | Range gate | Animals |
+| --- | ---: | --- |
+| Daisy Downs | 4 | Sun Chick, Cotton Bunny, Dapple Calf, Honey Bee |
+| Maple Market | 27 | Acorn Pup, Red Fox, Moss Stag, Cinnamon Cat |
+| Glacier Bay | 65 | Snow Puff, Ice Penguin, Polar Cub, Frost Seal |
+| Cloud Canyon | 120 | Sky Lamb, Star Crane, Moon Alpaca |
+| Sunset Isles | 149 | Rose Axolotl, Mango Toucan, Sun Dragon |
+
+Range gates unlock regions. The selected animal must also be within your throwing distance. Check the number over a locked target. The first catch uses a separate guaranteed Big Plain roll.
+
+After the first catch, confirm when the timing bar enters green to move up one luck tier, capped at ×20. Reduced motion replaces the moving bar with a text cue. An ordinary throw still catches an eligible, available target. The server checks the timing and resolves simultaneous claims.
+
+| Base luck | ×1 | ×2 | ×3 | ×4 | ×5 | ×6 | ×8 | ×12 | ×20 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before timing bonus | 46% | 24% | 14% | 7% | 4% | 2.5% | 1.5% | 0.8% | 0.2% |
+
+Luck multiplies the relative weights of upgraded sizes and finishes. The approximate odds on a catch are for its size and finish given the displayed luck. Income begins after placement.
 
 ## Release map
 
@@ -22,7 +44,7 @@ Manage animals at your gate. Use the left stall for purchases and the right stal
 | src/Director.lua | ReplicatedStorage/Director | Entry, training, growth, orbit, camera and recovery |
 | src/UI.lua | ReplicatedStorage/UI | HUD, picker, menu viewports, training and reveal |
 | src/Profiles.lua | ServerScriptService/Profiles | Version 2 saves, migration, leases and offline settlement |
-| src/World.lua | ServerScriptService/World | Plaza, plots, residents, valley, caves, shops and boards |
+| src/World.lua | ServerScriptService/World | Plaza, plots, residents, five regions, islands, shops and boards |
 | src/Game.server.lua | ServerScriptService/Game | Validation, claims, training, money, roster and purchases |
 | src/Play.client.lua | StarterPlayer/StarterPlayerScripts/Play | Controls, modes, field visuals, prompts and menus |
 
@@ -46,7 +68,11 @@ For the original isolated kit scene, open StarspinPreview.rbxlx and press Play. 
 
 All 17 WAV files in `assets/audio/` were uploaded to the personal owner and wired into Audio.lua. Studio loaded all 17 and played the lobby loop. Rebuild after editing. Empty entries are silent. Music, Effects and Ambience use separate SoundGroups. The supplied Starspin.wav is reserved for a full matching Star Cap Huge Gold chick sequence. The other cues cover variable timing. Run `node assets/score.mjs` to regenerate the 116 BPM lobby, thinner aim loop and 14 individual cues. It leaves the supplied mix intact.
 
-## Verification
+## Expanded build checks
+
+Use a disposable Studio copy. Run `tests/collection.lua` on a client for all 144 socket checks. `tests/cinema.lua` covers eight hats and interrupted shots. `tests/economy.lua` includes all nine luck tiers, catalog growth and version 2 save recovery. The six-player session timed out with three clients ready in the expanded build. A two-client run completed both first catches and placements. A separate two-client race returned one winner, one retry and one pending reward.
+
+## Earlier build verification
 
 - Studio Play with scripted inputs and direct UI interactions completed the first two catches. The first chick earned $3/s, Wood cost $1, five hits reached Range 9 and Stop held it. The selected Cotton Bunny raised the combined rate to $7/s on the manual run. A separate run exercised Skip and placement.
 - The Studio iPhone 7 landscape simulation exercised focus, touch confirmation, reveal, placement, purchase and training. Xbox simulation checked 1920 × 1080 layout with keyboard and mouse input. A physical gamepad, portrait devices and sustained low-end hardware performance remain unverified.
@@ -65,6 +91,6 @@ All 17 WAV files in `assets/audio/` were uploaded to the personal owner and wire
 
 ### Cinematic showcase
 
-Press Play and choose Hats → Showcase. The 34.2-second sequence follows the supplied gameplay recording with two staged throws, an embroidered luck reel and a tour through the five hats. The Star Cap catches a Gigantic Gold Moss Stag and the Midnight Topper catches a Gigantic Rainbow Moon Alpaca. Both are local previews. Skip or Q ends the tour. Select individual cards to preview, buy or equip. Turn off Quick in Settings for full-length ordinary catches.
+Press Play and choose Hats → Showcase. The 34.2-second sequence follows the supplied gameplay recording with two staged throws, an embroidered luck reel and a tour through all eight hats. The Star Cap catches a Gigantic Gold Moss Stag and the Midnight Topper catches a Gigantic Rainbow Moon Alpaca. Both are local previews. Skip or Q ends the tour. Select individual cards to preview, buy or equip. Turn off Quick in Settings for full-length ordinary catches.
 
 Run `tests/cinema.lua` in a disposable idle Studio client to exercise every hat, the stitched hatbox, rare silhouette, confetti, final socket and cleanup during a cutaway. Check the final soundtrack and hand placement on your preferred avatar before publishing.
