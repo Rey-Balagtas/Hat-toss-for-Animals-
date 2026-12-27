@@ -28,8 +28,7 @@ function R.nextZone(r)
  for _,z in ipairs(R.zones) do if r<z[2] then return z end end
 end
 function R.plot(i)
- local side=i%2==1 and -1 or 1
- return side,22+math.floor((i-1)/2)*26
+ return (i-(R.players+1)/2)*28,66
 end
 function R.lane(i) return (i-(R.players+1)/2)*5 end
 R.targets={}

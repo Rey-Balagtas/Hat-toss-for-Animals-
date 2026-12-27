@@ -24,15 +24,17 @@ local function pine(m,x,y,z)
 end
 for i=-9,8 do
  for j=0,12 do
-  local road=math.abs(i+.5)<2 or j<=1 or j>=11
-  local part=block(plaza,5+i*10,-1,5+j*10,10,2,10,road and ((i+j)%2==0 and tan or 0xFFD891) or ((i+j)%2==0 and green or 0x8BE14A),true)
+  local road=j>=11
+  local part=block(plaza,5+i*10,-1,5+j*10,10,2,10,road and ((i+j)%2==0 and tan or 0xFFD891) or ((i+j)%2==0 and 0x54E51A or 0x5CED20),true)
   part.TopSurface=Enum.SurfaceType.Studs
  end
 end
 block(plaza,0,-5,1,180,8,2,wood,true)
 block(plaza,0,.13,2,44,.26,4,0xFFBF19,true)
-block(plaza,0,.3,2,44,.14,1.65,0xFFF126,false,true)
-block(plaza,0,.39,2,44,.05,.45,white,false,true)
+for j=0,1 do
+ for i=-11,10 do block(plaza,i*2+1,.29,1+j*2,2,.1,2,(j+i)%2==0 and 0xFFCC00 or 0xFFEE49).TopSurface=Enum.SurfaceType.Studs end
+end
+block(plaza,0,.39,4,44,.05,.45,white,false,true)
 for _,i in ipairs({-1,1}) do
  block(plaza,i*23,3,2,.32,6,.32,wood)
  block(plaza,i*24.7,5.25,2,3.3,1.5,.24,0xFF4644)
@@ -44,12 +46,28 @@ for _,i in ipairs({-1,1}) do
   for n=1,4 do block(plaza,i*(73+n),.41,j*11+n,.5,.74,.5,n%2==1 and white or 0xFFAADD) end
  end
 end
+local function grove(x,y,z,c,palm)
+ block(field,x,y+2.4,z,1.25,4.8,1.25,wood)
+ if palm then
+  for n=1,6 do
+   block(field,x,y,z,1.55,.55,5,c).CFrame=F(x,y+5,z)*rot(0,n*math.pi/3,0)*rot(.36,0,0)*F(0,0,2)
+  end
+ else
+  for k=0,2 do
+   local w=6.4-k*1.5
+   local leaf=block(field,x,y+4.5+k*1.3,z,w,1.65,w,c)
+   leaf.TopSurface=Enum.SurfaceType.Studs leaf.FrontSurface=Enum.SurfaceType.Studs
+   leaf.CFrame*=rot(0,k*.38,0)
+  end
+ end
+end
+local bands={0x52F41A,0x63E8AC,0xFFACC5,0xFFD775,0xFFA368,0xBDFAFF,0x6ABCEF,0xA994FF,0x7049BB}
 for j=0,44 do
  local z=-5-j*10
  local zone=R.zones[j<8 and 1 or j<20 and 2 or j<36 and 3 or 4]
  local frost=j>=20 and j<36
  local sky=j>=36
- local turf=sky and 0x4754BF or frost and 0x85E6FA or j>=8 and 0x80D739 or 0x9AEF3B
+ local turf=bands[1+math.floor(j/5)]
  for x=-5,4 do
   local tile=block(field,5+10*x,-10,z,10,2,10,turf,true)
   if (x+j)%2==0 then tile.Color=tile.Color:Lerp(A.color(0x172742),.092) end
@@ -58,21 +76,29 @@ for j=0,44 do
  for _,i in ipairs({-1,1}) do
   local x=i*57
   local cliff=sky and 0x30246D or frost and 0x2577B7 or 0x914021
-  block(field,x,0,z,14,20,10,cliff,true)
+  local rock=block(field,x,0,z,14,20,10,cliff,true)
+  rock.LeftSurface=Enum.SurfaceType.Studs rock.RightSurface=Enum.SurfaceType.Studs
   block(field,x,9,z,14,3,10,turf)
-  block(field,x,11,z,15,2,10,zone[4])
+  for k=0,2 do
+   local step=block(field,x+i*k*4,11+k*3,z,15,3,10,turf)
+   step.LeftSurface=Enum.SurfaceType.Studs step.RightSurface=Enum.SurfaceType.Studs step.TopSurface=Enum.SurfaceType.Studs
+   if (j+k)%4==0 then
+    for n=1,3 do block(field,i*(51+4*k+n*.64),13+k*3,z+n*.6,.84,.86,.84,n==2 and 0xFFF453 or 0xFF88BB) end
+   end
+  end
   for n=-1,1 do
    local h=2+(j*7+n*3)%5
    block(field,i*50,8-h*.5,z+n*3,1.6,h,2.9,turf)
   end
-  if j%2==0 then
+  if j%2==0 and j>=20 then
    for n=1,3 do
     local p=block(field,i*(44+n),-7,z+n,1.6,3+n,1.7,sky and 0xE16CFF or frost and 0xB6F9FF or 0xFFBF36,false,true)
     p.CFrame*=rot(.3*n,0,i*.25)
    end
   end
   if j%2==1 then
-   pine(field,x,12,z)
+   grove(x+8*i,18.5,z,j%6==1 and 0xFFAFD8 or 0x5AD434,j>=10 and j<20)
+   if j<20 then grove(i*44,-9,z,j%4==1 and 0xFFB6DB or 0x67DC42,j>=10) end
    for k=0,1 do
     local col=k==0 and 0x74E0FA or 0x223452
     block(field,i*(49.9-k*.16),-7,z,.3,4,8-k,col,false,k==0)
@@ -82,6 +108,7 @@ for j=0,44 do
   end
  end
  if j%5==0 then
+  block(field,0,-8.93,z+5,100,.1,.34,white,false,true)
   for n=-1,1 do block(field,(-1)^j*48+n*7,27+math.abs(n)*-2,z,12,6,9,white) end
  end
 end
@@ -89,30 +116,41 @@ for _,zone in ipairs(R.zones) do
  local edge=block(field,0,-8.94,-zone[3],99,.1,.32,white,false,true)
  if zone[2]>4 then sign(edge,zone[1].." • "..zone[2].." RANGE",6,260,85) end
 end
+block(field,0,12,-452,101,45,4,0x251945)
+block(plaza,0,9,131,182,20,4,wood,true)
+block(plaza,0,20,131,182,4,5,0x4CEF1C)
 local wall=block(plaza,0,7,-.4,180,18,.5,white,true)
 wall.Transparency=1
 for i=1,R.players do
- local side,z=R.plot(i)
+ local x,z=R.plot(i)
  local m=A.model(plots,"Plot"..i)
- local x=side*31
- for _,dz in ipairs({-12,12}) do
-  for j=0,7 do block(m,x+side*j*6,1.6,z+dz,.76,3.2,.76,wood,true) end
-  for y=1,2 do block(m,side*52,y,z+dz,42,.51,.38,0xE89446,true) end
+ local function fence(cx,cz,count,dx,dz)
+  for n=0,count do
+   local post=block(m,cx+n*dx,1.25,cz+n*dz,.68,2.5,.68,wood,true)
+   block(m,post.Position.X,2.52,post.Position.Z,.82,.22,.82,0xEF994A)
+  end
+  for _,y in ipairs({.86,1.93}) do
+   block(m,cx+count*dx/2,y,cz+count*dz/2,math.abs(count*dx)+.22,.22,math.abs(count*dz)+.22,0xDE7631,true)
+  end
  end
- block(m,side*73,1,z,.7,2,24,wood,true)
+ for _,iSide in ipairs({-1,1}) do
+  fence(x+13*iSide,z,7,0,6)
+  fence(x+13*iSide,z,2,-4.5*iSide,0)
+ end
+ fence(x-13,z+42,4,6.5,0)
  local gate=block(m,x,.08,z,8,.15,8,0x44ED89)
  local label=sign(gate,"OPEN PEN",7,235,64)
  label.TextColor3=A.color(0x71FF8A)
  local face=Instance.new("ImageLabel",label.Parent)
  face.BackgroundTransparency=1 face.Position=UDim2.fromScale(.5,-1)
  face.AnchorPoint=Vector2.new(.5,0) face.Size=UDim2.fromOffset(46,46)
- local pad=block(m,x,.1,z+8,7,.2,5,0xFFBD22)
+ local pad=block(m,x+9,.1,z-5,7,.2,5,0xFFBD22)
  local cap=sign(pad,"",2,170,18)
  local buy=block(m,x,.1,z-8,6,.2,6,0xFFCF32)
  local cost=sign(buy,"",6,215,19)
- local ring=A.disc(m,V(side*23,.07,z-8),3.26,.14,0x54E5FF)
- A.disc(m,V(side*23,.16,z-8),2.91,.08,0x329EBB)
- W.plots[i]={m=m,side=side,z=z,label=label,face=face,cap=cap,cost=cost,ring=ring,gate=gate}
+ local ring=A.disc(m,V(x-8,.07,z-8),3.26,.14,0x54E5FF)
+ A.disc(m,V(x-8,.16,z-8),2.91,.08,0x329EBB)
+ W.plots[i]={m=m,x=x,z=z,label=label,face=face,cap=cap,cost=cost,ring=ring,gate=gate}
 end
 function W.refresh(p,reset)
  local a=W.plots[p.plot]
@@ -126,8 +164,8 @@ function W.refresh(p,reset)
  a.animals=A.model(a.m,"Residents")
  if not reset then
   for j,v in ipairs(d.pens) do
-   local pet=A.animal(a.animals,v.s,math.min(1.26,.83*R.sizes[v.k][3]),v)
-   pet:PivotTo(F(a.side*(39+9*((j-1)%4)),0,a.z-8+5.4*math.floor((j-1)/4))*rot(0,-a.side*math.pi/2,0))
+   local pet=A.animal(a.animals,v.s,math.min(1.98,1.04*R.sizes[v.k][3]),v)
+   pet:PivotTo(F(a.x-9+6*((j-1)%4),0,a.z+6+9*math.floor((j-1)/4))*rot(0,math.pi,0))
    pet:SetAttribute("CatchId",v.id)
   end
  end
@@ -147,12 +185,12 @@ function W.refresh(p,reset)
  for _,i in ipairs({-1,1}) do block(m,i*.19,3.94,.63,.1,.16,.06,wood) end
  block(m,0,3.62,.63,.32,.07,.06,wood)
  if d.gym==0 then for _,part in m:GetChildren() do part.Transparency=.55 end end
- m:PivotTo(F(a.side*31,.18,a.z-8)*rot(0,-a.side*math.pi/2,0))
+ m:PivotTo(F(a.x,.18,a.z-8)*rot(0,math.pi,0))
 end
 for _,side in ipairs({-1,1}) do
  local x=side*47
  block(plaza,x,1.5,5,15,3,5,wood,true)
- for j=-4,4 do block(plaza,x+j*1.7,6,5,1.72,.9,8,j%2==0 and white or side==-1 and 0xFF3541 or 0x21BF66).CFrame*=rot(.14,0,0) end
+ for j=-4,4 do block(plaza,x+j*1.7,6,5,1.72,.9,8,j%2==0 and white or side==-1 and 0x24BFFF or 0xFF3541).CFrame*=rot(.14,0,0) end
  for _,i in ipairs({-1,1}) do block(plaza,x+i*6,4,4,.6,5,.6,wood) end
  local desk=block(plaza,x,2.9,5,16,.35,6,tan)
  sign(desk,side==-1 and "HAT SHOP" or "SELL",3,148,65)

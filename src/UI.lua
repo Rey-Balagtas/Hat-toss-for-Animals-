@@ -35,25 +35,88 @@ local function group(name)
  return f
 end
 U.hud=group("HUD")
-U.cash=box(U.hud,"Money",.112,.087,.21,.142,dark)
-U.cash.TextColor3=A.color(lime)
-U.range=box(U.hud,"Range",.112,.209,.21,.08,0x236699)
-U.goal=box(U.hud,"Objective",.5,.086,.54,.12)
+local function ink(label,size)
+ label.UITextSizeConstraint.MaxTextSize=size
+ label.Font=Enum.Font.GothamBlack
+ local stroke=Instance.new("UIStroke",label)
+ stroke.Color=A.color(0x100D19) stroke.Thickness=math.clamp(gui.AbsoluteSize.Y/250,1.4,4)
+ return label
+end
+local function shine(o)
+ local g=Instance.new("UIGradient",o)
+ g.Rotation=65
+ g.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),ColorSequenceKeypoint.new(.5,Color3.new(.94,.98,1)),ColorSequenceKeypoint.new(1,Color3.new(.42,.48,.79))})
+ o.UIStroke.Color=A.color(0x110D1B) o.UIStroke.Thickness=3
+ o.UICorner.CornerRadius=UDim.new(.09,0)
+end
+local function portrait(parent,m,x,y,w,h,animal)
+ local f=Instance.new("ViewportFrame",parent)
+ f.Size=UDim2.fromScale(w,h) f.Position=UDim2.fromScale(x,y) f.BackgroundTransparency=1
+ f.Ambient=A.color(0xEEEEFF)
+ local eye=Instance.new("Camera",f) f.CurrentCamera=eye eye.FieldOfView=40
+ m.Parent=f m:PivotTo(CFrame.Angles(0,-.45,animal and 0 or -.18))
+ local bounds,size=m:GetBoundingBox()
+ local function fit()
+  local r=math.max(size.X*f.AbsoluteSize.Y/math.max(1,f.AbsoluteSize.X),size.Y)
+  eye.CFrame=CFrame.lookAt(bounds.Position+Vector3.new(0,.48,1.56)*r,bounds.Position)
+ end
+ f:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit) fit()
+ return f
+end
+U.cash=ink(box(U.hud,"Money",.166,.9,.30,.115),43)
+U.range=ink(box(U.hud,"Range",.148,.79,.26,.066),36)
+for _,l in ipairs({U.range,U.cash}) do l.TextXAlignment=Enum.TextXAlignment.Left end
+U.cash.TextColor3=A.color(0x78FF72) U.range.TextColor3=A.color(yellow)
+U.goal=ink(box(U.hud,"Objective",.5,.081,.52,.08),38)
 for i,name in ipairs({"Hats","Index","Pen","Settings"}) do
- local l=box(U.hud,name,.923,.145+i*.123,.135,.101,({0xFA8742,0x499AE9,0x3DCA87,0x706AC9})[i],true)
- l.Text=name
+ local l=box(U.hud,name,i<3 and .067 or .933,({.42,.61,.49,.095})[i],.117,i==4 and .082 or .145,({0xFF7E40,0x18DCFF,0xFF66A4,0x1C95EF})[i],true)
+ Instance.new("UIAspectRatioConstraint",l).AspectRatio=1
+ shine(l)
+ if i==1 then portrait(l,A.hat(nil,1,1),0,0,1,.83,false)
+ elseif i==3 then portrait(l,A.animal(nil,2,1),0,0,1,.85,true)
+ else
+  local icon=ink(box(l,"Icon",.5,i==4 and .5 or .39,.82,.69),104)
+  icon.Text=i==4 and "⚙" or "📙"
+  icon.Rotation=i==4 and 0 or -12
+ end
+ if i~=4 then ink(box(l,"Caption",.5,.9,1.16,.32),32).Text=({"Shop","Index","Animals"})[i] end
 end
 U.arrow=box(U.hud,"Guide",.5,.32,.11,.1)
 U.arrow.TextColor3=A.color(yellow) U.arrow.Text="▼"
 U.prompt=box(U.hud,"Interact",.5,.823,.42,.117,yellow,true)
 U.picker=group("TargetPicker")
-U.aim=box(U.picker,"Aim",.5,.08,.71,.1)
-U.limit=box(U.picker,"Limit",.5,.167,.65,.06)
-U.limit.TextColor3=A.color(cyan)
-U.focus=box(U.picker,"Focus",.5,.5,.31,.112)
-U.back=box(U.picker,"Back",.232,.89,.18,.115,red,true)
-U.confirm=box(U.picker,"Throw",.76,.87,.217,.14,yellow,true)
-U.hint=box(U.picker,"Help",.49,.928,.32,.066)
+U.aim=ink(box(U.picker,"Aim",.5,.14,.71,.066),58)
+U.badge=ink(box(U.picker,"Equipped",.5,.049,.26,.065,0x392153),29)
+local rainbow=Instance.new("UIGradient",U.badge.UIStroke)
+U.badge.UIStroke.Color=Color3.new(1,1,1) U.badge.UIStroke.Thickness=4
+rainbow.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,A.color(0xFF4D78)),ColorSequenceKeypoint.new(.4,A.color(yellow)),ColorSequenceKeypoint.new(.68,A.color(cyan)),ColorSequenceKeypoint.new(1,A.color(0xBD66FF))})
+local reticle=box(U.picker,"Sight",.5,.5,.075,.09)
+Instance.new("UIAspectRatioConstraint",reticle).AspectRatio=1
+for i=1,4 do
+ local a=math.pi*i/2
+ local line=box(reticle,"Tick",.5+.32*math.cos(a),.5+.32*math.sin(a),.36,.065,red)
+ line.Rotation=i*90 line.UIStroke.Thickness=1.5
+end
+local held=box(U.picker,"Hand",.891,.917,.206,.335)
+local sleeve=box(held,"Sleeve",.58,.82,.32,.94,0x201827)
+sleeve.Rotation=-24
+box(sleeve,"Cuff",.5,.155,1,.22,0xF43349)
+local equipped,previewHat
+function U.hand(id)
+ if equipped==id then return end
+ equipped=id
+ if previewHat then previewHat:Destroy() end
+ previewHat=portrait(held,A.hat(nil,id,1),-.1,-.08,1,.83,false)
+ U.badge.Text="★  "..string.upper(R.hats[id][1])
+end
+U.limit=box(U.picker,"Limit",.5,.207,.62,.045)
+ink(U.limit,26) U.limit.TextColor3=A.color(cyan)
+U.edge=ink(box(U.picker,"Edge",.5,.5,.18,.032),24) U.edge.Text="MAX RANGE" U.edge.TextColor3=A.color(red)
+U.focus=ink(box(U.picker,"Focus",.5,.5,.28,.05),32)
+U.back=box(U.picker,"Back",.155,.925,.17,.085,red,true)
+U.confirm=box(U.picker,"Throw",.824,.925,.245,.093,yellow,true)
+ink(U.back,32) ink(U.confirm,32)
+U.hint=box(U.picker,"Help",.473,.925,.392,.073,dark)
 U.training=group("Training")
 U.power=box(U.training,"Power",.5,.11,.45,.113,dark)
 U.power.TextColor3=A.color(cyan)
@@ -162,6 +225,7 @@ view.Ambient=A.color(0xE0E5FF) view.LightColor=A.color(white)
 local camera=Instance.new("Camera",view) view.CurrentCamera=camera camera.FieldOfView=43
 local buttons={}
 for j=1,4 do buttons[j]=box(panel,"Option"..j,.5,.86,.22,.15,j==1 and yellow or 0x3083D6,true) end
+for _,b in ipairs(buttons) do ink(b,32) shine(b) end
 local shop=box(panel,"Collection",.5,.46,.76,.56)
 local header=box(panel,"ShopHeader",.5,.088,1,.176,0x248CC5)
 header.ZIndex=1
@@ -169,25 +233,33 @@ title.ZIndex=2 close.ZIndex=2
 header.UICorner.CornerRadius=UDim.new(.09,0)
 title.UITextSizeConstraint.MaxTextSize=40
 for _,b in ipairs({close,prev,nextBtn}) do b.UITextSizeConstraint.MaxTextSize=46 end
+shine(header) shine(close) ink(title,52)
 local cards={}
 for i=1,3 do
  local card=box(shop,"Pick"..i,.5+(i-2)*.337,.5,.308,.91,dark,true)
- local name=box(card,"HatName",.5,.118,.94,.18)
+ local rays=box(card,"Sunburst",.5,.5,1,1)
+ rays.ClipsDescendants=true
+ for j=1,12 do
+  local ray=box(rays,"Ray",.5,.53,2,.033,white)
+  ray.Rotation=j*15 ray.BackgroundTransparency=.88 ray.UIStroke.Enabled=false
+ end
+ local name=ink(box(card,"HatName",.5,.091,.96,.132),44)
+ local tier=ink(box(card,"Tier",.5,.197,.92,.079),26)
  name.UITextSizeConstraint.MaxTextSize=46
- local price=box(card,"Price",.5,.86,.9,.18)
+ local price=ink(box(card,"Price",.5,.894,.93,.15,0x2A2545),38)
  local frame=Instance.new("ViewportFrame",card)
- frame.BackgroundTransparency=1 frame.Size=UDim2.fromScale(.98,.57) frame.Position=UDim2.fromScale(.01,.2)
+ frame.BackgroundTransparency=1 frame.Size=UDim2.fromScale(.98,.56) frame.Position=UDim2.fromScale(.01,.24)
  frame.Ambient=A.color(0xEAE7FF) frame.LightColor=A.color(white)
  local eye=Instance.new("Camera",frame)
  frame.CurrentCamera=eye eye.FieldOfView=37
- cards[i]={card=card,name=name,price=price,frame=frame,eye=eye}
+ cards[i]={tier=tier,card=card,name=name,price=price,frame=frame,eye=eye}
 end
 function U.catalog(page,d)
  shop.Visible=page~=nil header.Visible=shop.Visible
  panel.UICorner.CornerRadius=UDim.new(page and .035 or .09,0)
  panel.Size=page and UDim2.fromScale(.74,.72) or UDim2.fromScale(.82,.85)
  if page and workspace.CurrentCamera.ViewportSize.X<workspace.CurrentCamera.ViewportSize.Y then panel.Size=UDim2.fromScale(.97,.54) end
- for _,b in ipairs(buttons) do b.UITextSizeConstraint.MaxTextSize=page and 30 or 23 end
+ for _,b in ipairs(buttons) do b.UITextSizeConstraint.MaxTextSize=page and 40 or 30 end
  info.Visible=not page view.Visible=not page
  if not page then return end
  local start=math.clamp(page-1,1,#R.hats-2)
@@ -198,10 +270,12 @@ function U.catalog(page,d)
   if c.model then c.model:Destroy() end
   c.model=A.hat(c.frame,id,1,d.stitch)
   c.name.Text=h[1]
+  c.tier.Text=({"Starter","Uncommon","Rare","Epic","Legendary"})[id]
+  c.tier.TextColor3=A.color(({white,lime,cyan,0xFFB7FF,yellow})[id])
   c.price.Text=d.h==id and "EQUIPPED" or d.owned[id] and "OWNED" or R.money(h[2])
   c.price.TextColor3=A.color(yellow)
-  c.card.BackgroundColor3=A.color(({0x168BAA,0x3D984B,0x345BC5,0xC16A27,0x7736C8})[id])
-  c.card.UIStroke.Color=A.color(page==id and yellow or dark)
+  c.card.BackgroundColor3=A.color(({0x1DBBEE,0x38D761,0x124DFF,0xD629FF,0xFF9619})[id])
+  c.card.UIStroke.Color=A.color(page==id and white or 0x110D1B)
   c.card.UICorner.CornerRadius=UDim.new(.045,0)
   c.card.Size=UDim2.fromScale(.315,page==id and .99 or .91)
   c.card.UIStroke.Thickness=page==id and 4 or 2
@@ -214,12 +288,56 @@ function U.catalog(page,d)
  end
 end
 function U.pick(i) return cards[i].id end
+local roster=Instance.new("ScrollingFrame",panel)
+roster.Name="Roster" roster.BackgroundTransparency=1 roster.BorderSizePixel=0
+roster.Position=UDim2.fromScale(.035,.18) roster.Size=UDim2.fromScale(.93,.56)
+roster.ScrollBarThickness=6 roster.Visible=false
+local empty=ink(box(panel,"Empty",.5,.44,.88,.12),30)
+empty.Visible=false empty.Text="Catch an animal to start your collection!"
+function U.list(all,page,d,sell)
+ roster.Visible=all~=nil empty.Visible=all~=nil and #all==0
+ header.Visible=shop.Visible or all~=nil
+ header.BackgroundColor3=A.color(all and 0x8FFD29 or 0x51BDFB)
+ title.TextXAlignment=header.Visible and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+ title.Position=UDim2.fromScale(header.Visible and .45 or .5,.09)
+ title.Size=UDim2.fromScale(.82,.116)
+ panel.BackgroundColor3=A.color(header.Visible and 0x2A2939 or dark)
+ panel.UIStroke.Color=A.color(0x100D18)
+ panel.UICorner.CornerRadius=UDim.new(.012,0)
+ prev.Position=UDim2.fromScale(header.Visible and -.053 or .078,.5)
+ nextBtn.Position=UDim2.fromScale(header.Visible and 1.053 or .922,.5)
+ shop.Size=UDim2.fromScale(.965,.561)
+ if not header.Visible then return end
+ local mobile=gui.AbsoluteSize.X<gui.AbsoluteSize.Y
+ panel.Size=UDim2.fromScale(mobile and .83 or all and .49 or .62,mobile and .64 or .81)
+ if not all then return end
+ info.Visible=false view.Visible=false
+ roster:ClearAllChildren()
+ local h=math.max(76,math.floor(gui.AbsoluteSize.Y*(mobile and .099 or .116)))
+ roster.CanvasSize=UDim2.fromOffset(0,#all*h+8)
+ for i,item in ipairs(all) do
+  local v,loc=item[1],item[2]
+  local card=box(roster,"Row"..i,.5,0,.96,0,({0x687A99,0xEFA321,0xBA34EF})[v.m],true)
+  card.Size=UDim2.new(.96,0,0,h-10)
+  card.Position=UDim2.new(.495,0,0,(i-.5)*h+3)
+  shine(card)
+  if page==i then card.UIStroke.Color=A.color(white) end
+  portrait(card,A.animal(nil,v.s,1,v),0,.01,.2,.98,true)
+  local n=ink(box(card,"Animal",.45,.29,.48,.34),39)
+  n.Text=(v.locked and "♥ " or "")..v.name
+  local detail=ink(box(card,"Info",.45,.72,.49,.38),27)
+  detail.Text=R.sizes[v.k][1].." "..R.finishes[v.m][1].."  •  "..loc.."\n+"..R.money(v.income).."/s"
+  local act=ink(box(card,"Open",.85,.5,.265,.63,sell and 0xF02D29 or 0x188FFF),24)
+  act.Text=page==i and "SELECTED" or sell and "VIEW SALE" or "MANAGE"
+ end
+ roster.CanvasPosition=Vector2.new(0,math.max(0,(page-2)*h))
+end
 local model
 function U.rotate(t)
  if shop.Visible then
   for _,c in ipairs(cards) do
    local aspect=c.frame.AbsoluteSize.Y/math.max(1,c.frame.AbsoluteSize.X)
-   c.eye.CFrame=CFrame.lookAt(Vector3.new(0,2.7,5.5)*math.max(1,aspect),Vector3.new(0,.52,0))
+   c.eye.CFrame=CFrame.lookAt(Vector3.new(0,2.3,4.9)*math.max(1,aspect),Vector3.new(0,.52,0))
    c.model:PivotTo(CFrame.Angles(0,c.active and .9*math.sin(t*1.6) or -.55,-.13))
   end
  end

@@ -42,8 +42,7 @@ function R.nextZone(r)
  for _,z in ipairs(R.zones) do if r<z[2] then return z end end
 end
 function R.plot(i)
- local side=i%2==1 and -1 or 1
- return side,22+math.floor((i-1)/2)*26
+ return (i-(R.players+1)/2)*28,66
 end
 function R.lane(i) return (i-(R.players+1)/2)*5 end
 R.targets={}
@@ -790,25 +789,88 @@ local function group(name)
  return f
 end
 U.hud=group("HUD")
-U.cash=box(U.hud,"Money",.112,.087,.21,.142,dark)
-U.cash.TextColor3=A.color(lime)
-U.range=box(U.hud,"Range",.112,.209,.21,.08,0x236699)
-U.goal=box(U.hud,"Objective",.5,.086,.54,.12)
+local function ink(label,size)
+ label.UITextSizeConstraint.MaxTextSize=size
+ label.Font=Enum.Font.GothamBlack
+ local stroke=Instance.new("UIStroke",label)
+ stroke.Color=A.color(0x100D19) stroke.Thickness=math.clamp(gui.AbsoluteSize.Y/250,1.4,4)
+ return label
+end
+local function shine(o)
+ local g=Instance.new("UIGradient",o)
+ g.Rotation=65
+ g.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),ColorSequenceKeypoint.new(.5,Color3.new(.94,.98,1)),ColorSequenceKeypoint.new(1,Color3.new(.42,.48,.79))})
+ o.UIStroke.Color=A.color(0x110D1B) o.UIStroke.Thickness=3
+ o.UICorner.CornerRadius=UDim.new(.09,0)
+end
+local function portrait(parent,m,x,y,w,h,animal)
+ local f=Instance.new("ViewportFrame",parent)
+ f.Size=UDim2.fromScale(w,h) f.Position=UDim2.fromScale(x,y) f.BackgroundTransparency=1
+ f.Ambient=A.color(0xEEEEFF)
+ local eye=Instance.new("Camera",f) f.CurrentCamera=eye eye.FieldOfView=40
+ m.Parent=f m:PivotTo(CFrame.Angles(0,-.45,animal and 0 or -.18))
+ local bounds,size=m:GetBoundingBox()
+ local function fit()
+  local r=math.max(size.X*f.AbsoluteSize.Y/math.max(1,f.AbsoluteSize.X),size.Y)
+  eye.CFrame=CFrame.lookAt(bounds.Position+Vector3.new(0,.48,1.56)*r,bounds.Position)
+ end
+ f:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit) fit()
+ return f
+end
+U.cash=ink(box(U.hud,"Money",.166,.9,.30,.115),43)
+U.range=ink(box(U.hud,"Range",.148,.79,.26,.066),36)
+for _,l in ipairs({U.range,U.cash}) do l.TextXAlignment=Enum.TextXAlignment.Left end
+U.cash.TextColor3=A.color(0x78FF72) U.range.TextColor3=A.color(yellow)
+U.goal=ink(box(U.hud,"Objective",.5,.081,.52,.08),38)
 for i,name in ipairs({"Hats","Index","Pen","Settings"}) do
- local l=box(U.hud,name,.923,.145+i*.123,.135,.101,({0xFA8742,0x499AE9,0x3DCA87,0x706AC9})[i],true)
- l.Text=name
+ local l=box(U.hud,name,i<3 and .067 or .933,({.42,.61,.49,.095})[i],.117,i==4 and .082 or .145,({0xFF7E40,0x18DCFF,0xFF66A4,0x1C95EF})[i],true)
+ Instance.new("UIAspectRatioConstraint",l).AspectRatio=1
+ shine(l)
+ if i==1 then portrait(l,A.hat(nil,1,1),0,0,1,.83,false)
+ elseif i==3 then portrait(l,A.animal(nil,2,1),0,0,1,.85,true)
+ else
+  local icon=ink(box(l,"Icon",.5,i==4 and .5 or .39,.82,.69),104)
+  icon.Text=i==4 and "⚙" or "📙"
+  icon.Rotation=i==4 and 0 or -12
+ end
+ if i~=4 then ink(box(l,"Caption",.5,.9,1.16,.32),32).Text=({"Shop","Index","Animals"})[i] end
 end
 U.arrow=box(U.hud,"Guide",.5,.32,.11,.1)
 U.arrow.TextColor3=A.color(yellow) U.arrow.Text="▼"
 U.prompt=box(U.hud,"Interact",.5,.823,.42,.117,yellow,true)
 U.picker=group("TargetPicker")
-U.aim=box(U.picker,"Aim",.5,.08,.71,.1)
-U.limit=box(U.picker,"Limit",.5,.167,.65,.06)
-U.limit.TextColor3=A.color(cyan)
-U.focus=box(U.picker,"Focus",.5,.5,.31,.112)
-U.back=box(U.picker,"Back",.232,.89,.18,.115,red,true)
-U.confirm=box(U.picker,"Throw",.76,.87,.217,.14,yellow,true)
-U.hint=box(U.picker,"Help",.49,.928,.32,.066)
+U.aim=ink(box(U.picker,"Aim",.5,.14,.71,.066),58)
+U.badge=ink(box(U.picker,"Equipped",.5,.049,.26,.065,0x392153),29)
+local rainbow=Instance.new("UIGradient",U.badge.UIStroke)
+U.badge.UIStroke.Color=Color3.new(1,1,1) U.badge.UIStroke.Thickness=4
+rainbow.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,A.color(0xFF4D78)),ColorSequenceKeypoint.new(.4,A.color(yellow)),ColorSequenceKeypoint.new(.68,A.color(cyan)),ColorSequenceKeypoint.new(1,A.color(0xBD66FF))})
+local reticle=box(U.picker,"Sight",.5,.5,.075,.09)
+Instance.new("UIAspectRatioConstraint",reticle).AspectRatio=1
+for i=1,4 do
+ local a=math.pi*i/2
+ local line=box(reticle,"Tick",.5+.32*math.cos(a),.5+.32*math.sin(a),.36,.065,red)
+ line.Rotation=i*90 line.UIStroke.Thickness=1.5
+end
+local held=box(U.picker,"Hand",.891,.917,.206,.335)
+local sleeve=box(held,"Sleeve",.58,.82,.32,.94,0x201827)
+sleeve.Rotation=-24
+box(sleeve,"Cuff",.5,.155,1,.22,0xF43349)
+local equipped,previewHat
+function U.hand(id)
+ if equipped==id then return end
+ equipped=id
+ if previewHat then previewHat:Destroy() end
+ previewHat=portrait(held,A.hat(nil,id,1),-.1,-.08,1,.83,false)
+ U.badge.Text="★  "..string.upper(R.hats[id][1])
+end
+U.limit=box(U.picker,"Limit",.5,.207,.62,.045)
+ink(U.limit,26) U.limit.TextColor3=A.color(cyan)
+U.edge=ink(box(U.picker,"Edge",.5,.5,.18,.032),24) U.edge.Text="MAX RANGE" U.edge.TextColor3=A.color(red)
+U.focus=ink(box(U.picker,"Focus",.5,.5,.28,.05),32)
+U.back=box(U.picker,"Back",.155,.925,.17,.085,red,true)
+U.confirm=box(U.picker,"Throw",.824,.925,.245,.093,yellow,true)
+ink(U.back,32) ink(U.confirm,32)
+U.hint=box(U.picker,"Help",.473,.925,.392,.073,dark)
 U.training=group("Training")
 U.power=box(U.training,"Power",.5,.11,.45,.113,dark)
 U.power.TextColor3=A.color(cyan)
@@ -917,6 +979,7 @@ view.Ambient=A.color(0xE0E5FF) view.LightColor=A.color(white)
 local camera=Instance.new("Camera",view) view.CurrentCamera=camera camera.FieldOfView=43
 local buttons={}
 for j=1,4 do buttons[j]=box(panel,"Option"..j,.5,.86,.22,.15,j==1 and yellow or 0x3083D6,true) end
+for _,b in ipairs(buttons) do ink(b,32) shine(b) end
 local shop=box(panel,"Collection",.5,.46,.76,.56)
 local header=box(panel,"ShopHeader",.5,.088,1,.176,0x248CC5)
 header.ZIndex=1
@@ -924,25 +987,33 @@ title.ZIndex=2 close.ZIndex=2
 header.UICorner.CornerRadius=UDim.new(.09,0)
 title.UITextSizeConstraint.MaxTextSize=40
 for _,b in ipairs({close,prev,nextBtn}) do b.UITextSizeConstraint.MaxTextSize=46 end
+shine(header) shine(close) ink(title,52)
 local cards={}
 for i=1,3 do
  local card=box(shop,"Pick"..i,.5+(i-2)*.337,.5,.308,.91,dark,true)
- local name=box(card,"HatName",.5,.118,.94,.18)
+ local rays=box(card,"Sunburst",.5,.5,1,1)
+ rays.ClipsDescendants=true
+ for j=1,12 do
+  local ray=box(rays,"Ray",.5,.53,2,.033,white)
+  ray.Rotation=j*15 ray.BackgroundTransparency=.88 ray.UIStroke.Enabled=false
+ end
+ local name=ink(box(card,"HatName",.5,.091,.96,.132),44)
+ local tier=ink(box(card,"Tier",.5,.197,.92,.079),26)
  name.UITextSizeConstraint.MaxTextSize=46
- local price=box(card,"Price",.5,.86,.9,.18)
+ local price=ink(box(card,"Price",.5,.894,.93,.15,0x2A2545),38)
  local frame=Instance.new("ViewportFrame",card)
- frame.BackgroundTransparency=1 frame.Size=UDim2.fromScale(.98,.57) frame.Position=UDim2.fromScale(.01,.2)
+ frame.BackgroundTransparency=1 frame.Size=UDim2.fromScale(.98,.56) frame.Position=UDim2.fromScale(.01,.24)
  frame.Ambient=A.color(0xEAE7FF) frame.LightColor=A.color(white)
  local eye=Instance.new("Camera",frame)
  frame.CurrentCamera=eye eye.FieldOfView=37
- cards[i]={card=card,name=name,price=price,frame=frame,eye=eye}
+ cards[i]={tier=tier,card=card,name=name,price=price,frame=frame,eye=eye}
 end
 function U.catalog(page,d)
  shop.Visible=page~=nil header.Visible=shop.Visible
  panel.UICorner.CornerRadius=UDim.new(page and .035 or .09,0)
  panel.Size=page and UDim2.fromScale(.74,.72) or UDim2.fromScale(.82,.85)
  if page and workspace.CurrentCamera.ViewportSize.X<workspace.CurrentCamera.ViewportSize.Y then panel.Size=UDim2.fromScale(.97,.54) end
- for _,b in ipairs(buttons) do b.UITextSizeConstraint.MaxTextSize=page and 30 or 23 end
+ for _,b in ipairs(buttons) do b.UITextSizeConstraint.MaxTextSize=page and 40 or 30 end
  info.Visible=not page view.Visible=not page
  if not page then return end
  local start=math.clamp(page-1,1,#R.hats-2)
@@ -953,10 +1024,12 @@ function U.catalog(page,d)
   if c.model then c.model:Destroy() end
   c.model=A.hat(c.frame,id,1,d.stitch)
   c.name.Text=h[1]
+  c.tier.Text=({"Starter","Uncommon","Rare","Epic","Legendary"})[id]
+  c.tier.TextColor3=A.color(({white,lime,cyan,0xFFB7FF,yellow})[id])
   c.price.Text=d.h==id and "EQUIPPED" or d.owned[id] and "OWNED" or R.money(h[2])
   c.price.TextColor3=A.color(yellow)
-  c.card.BackgroundColor3=A.color(({0x168BAA,0x3D984B,0x345BC5,0xC16A27,0x7736C8})[id])
-  c.card.UIStroke.Color=A.color(page==id and yellow or dark)
+  c.card.BackgroundColor3=A.color(({0x1DBBEE,0x38D761,0x124DFF,0xD629FF,0xFF9619})[id])
+  c.card.UIStroke.Color=A.color(page==id and white or 0x110D1B)
   c.card.UICorner.CornerRadius=UDim.new(.045,0)
   c.card.Size=UDim2.fromScale(.315,page==id and .99 or .91)
   c.card.UIStroke.Thickness=page==id and 4 or 2
@@ -969,12 +1042,56 @@ function U.catalog(page,d)
  end
 end
 function U.pick(i) return cards[i].id end
+local roster=Instance.new("ScrollingFrame",panel)
+roster.Name="Roster" roster.BackgroundTransparency=1 roster.BorderSizePixel=0
+roster.Position=UDim2.fromScale(.035,.18) roster.Size=UDim2.fromScale(.93,.56)
+roster.ScrollBarThickness=6 roster.Visible=false
+local empty=ink(box(panel,"Empty",.5,.44,.88,.12),30)
+empty.Visible=false empty.Text="Catch an animal to start your collection!"
+function U.list(all,page,d,sell)
+ roster.Visible=all~=nil empty.Visible=all~=nil and #all==0
+ header.Visible=shop.Visible or all~=nil
+ header.BackgroundColor3=A.color(all and 0x8FFD29 or 0x51BDFB)
+ title.TextXAlignment=header.Visible and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+ title.Position=UDim2.fromScale(header.Visible and .45 or .5,.09)
+ title.Size=UDim2.fromScale(.82,.116)
+ panel.BackgroundColor3=A.color(header.Visible and 0x2A2939 or dark)
+ panel.UIStroke.Color=A.color(0x100D18)
+ panel.UICorner.CornerRadius=UDim.new(.012,0)
+ prev.Position=UDim2.fromScale(header.Visible and -.053 or .078,.5)
+ nextBtn.Position=UDim2.fromScale(header.Visible and 1.053 or .922,.5)
+ shop.Size=UDim2.fromScale(.965,.561)
+ if not header.Visible then return end
+ local mobile=gui.AbsoluteSize.X<gui.AbsoluteSize.Y
+ panel.Size=UDim2.fromScale(mobile and .83 or all and .49 or .62,mobile and .64 or .81)
+ if not all then return end
+ info.Visible=false view.Visible=false
+ roster:ClearAllChildren()
+ local h=math.max(76,math.floor(gui.AbsoluteSize.Y*(mobile and .099 or .116)))
+ roster.CanvasSize=UDim2.fromOffset(0,#all*h+8)
+ for i,item in ipairs(all) do
+  local v,loc=item[1],item[2]
+  local card=box(roster,"Row"..i,.5,0,.96,0,({0x687A99,0xEFA321,0xBA34EF})[v.m],true)
+  card.Size=UDim2.new(.96,0,0,h-10)
+  card.Position=UDim2.new(.495,0,0,(i-.5)*h+3)
+  shine(card)
+  if page==i then card.UIStroke.Color=A.color(white) end
+  portrait(card,A.animal(nil,v.s,1,v),0,.01,.2,.98,true)
+  local n=ink(box(card,"Animal",.45,.29,.48,.34),39)
+  n.Text=(v.locked and "♥ " or "")..v.name
+  local detail=ink(box(card,"Info",.45,.72,.49,.38),27)
+  detail.Text=R.sizes[v.k][1].." "..R.finishes[v.m][1].."  •  "..loc.."\n+"..R.money(v.income).."/s"
+  local act=ink(box(card,"Open",.85,.5,.265,.63,sell and 0xF02D29 or 0x188FFF),24)
+  act.Text=page==i and "SELECTED" or sell and "VIEW SALE" or "MANAGE"
+ end
+ roster.CanvasPosition=Vector2.new(0,math.max(0,(page-2)*h))
+end
 local model
 function U.rotate(t)
  if shop.Visible then
   for _,c in ipairs(cards) do
    local aspect=c.frame.AbsoluteSize.Y/math.max(1,c.frame.AbsoluteSize.X)
-   c.eye.CFrame=CFrame.lookAt(Vector3.new(0,2.7,5.5)*math.max(1,aspect),Vector3.new(0,.52,0))
+   c.eye.CFrame=CFrame.lookAt(Vector3.new(0,2.3,4.9)*math.max(1,aspect),Vector3.new(0,.52,0))
    c.model:PivotTo(CFrame.Angles(0,c.active and .9*math.sin(t*1.6) or -.55,-.13))
   end
  end
@@ -1132,15 +1249,17 @@ local function pine(m,x,y,z)
 end
 for i=-9,8 do
  for j=0,12 do
-  local road=math.abs(i+.5)<2 or j<=1 or j>=11
-  local part=block(plaza,5+i*10,-1,5+j*10,10,2,10,road and ((i+j)%2==0 and tan or 0xFFD891) or ((i+j)%2==0 and green or 0x8BE14A),true)
+  local road=j>=11
+  local part=block(plaza,5+i*10,-1,5+j*10,10,2,10,road and ((i+j)%2==0 and tan or 0xFFD891) or ((i+j)%2==0 and 0x54E51A or 0x5CED20),true)
   part.TopSurface=Enum.SurfaceType.Studs
  end
 end
 block(plaza,0,-5,1,180,8,2,wood,true)
 block(plaza,0,.13,2,44,.26,4,0xFFBF19,true)
-block(plaza,0,.3,2,44,.14,1.65,0xFFF126,false,true)
-block(plaza,0,.39,2,44,.05,.45,white,false,true)
+for j=0,1 do
+ for i=-11,10 do block(plaza,i*2+1,.29,1+j*2,2,.1,2,(j+i)%2==0 and 0xFFCC00 or 0xFFEE49).TopSurface=Enum.SurfaceType.Studs end
+end
+block(plaza,0,.39,4,44,.05,.45,white,false,true)
 for _,i in ipairs({-1,1}) do
  block(plaza,i*23,3,2,.32,6,.32,wood)
  block(plaza,i*24.7,5.25,2,3.3,1.5,.24,0xFF4644)
@@ -1152,12 +1271,28 @@ for _,i in ipairs({-1,1}) do
   for n=1,4 do block(plaza,i*(73+n),.41,j*11+n,.5,.74,.5,n%2==1 and white or 0xFFAADD) end
  end
 end
+local function grove(x,y,z,c,palm)
+ block(field,x,y+2.4,z,1.25,4.8,1.25,wood)
+ if palm then
+  for n=1,6 do
+   block(field,x,y,z,1.55,.55,5,c).CFrame=F(x,y+5,z)*rot(0,n*math.pi/3,0)*rot(.36,0,0)*F(0,0,2)
+  end
+ else
+  for k=0,2 do
+   local w=6.4-k*1.5
+   local leaf=block(field,x,y+4.5+k*1.3,z,w,1.65,w,c)
+   leaf.TopSurface=Enum.SurfaceType.Studs leaf.FrontSurface=Enum.SurfaceType.Studs
+   leaf.CFrame*=rot(0,k*.38,0)
+  end
+ end
+end
+local bands={0x52F41A,0x63E8AC,0xFFACC5,0xFFD775,0xFFA368,0xBDFAFF,0x6ABCEF,0xA994FF,0x7049BB}
 for j=0,44 do
  local z=-5-j*10
  local zone=R.zones[j<8 and 1 or j<20 and 2 or j<36 and 3 or 4]
  local frost=j>=20 and j<36
  local sky=j>=36
- local turf=sky and 0x4754BF or frost and 0x85E6FA or j>=8 and 0x80D739 or 0x9AEF3B
+ local turf=bands[1+math.floor(j/5)]
  for x=-5,4 do
   local tile=block(field,5+10*x,-10,z,10,2,10,turf,true)
   if (x+j)%2==0 then tile.Color=tile.Color:Lerp(A.color(0x172742),.092) end
@@ -1166,21 +1301,29 @@ for j=0,44 do
  for _,i in ipairs({-1,1}) do
   local x=i*57
   local cliff=sky and 0x30246D or frost and 0x2577B7 or 0x914021
-  block(field,x,0,z,14,20,10,cliff,true)
+  local rock=block(field,x,0,z,14,20,10,cliff,true)
+  rock.LeftSurface=Enum.SurfaceType.Studs rock.RightSurface=Enum.SurfaceType.Studs
   block(field,x,9,z,14,3,10,turf)
-  block(field,x,11,z,15,2,10,zone[4])
+  for k=0,2 do
+   local step=block(field,x+i*k*4,11+k*3,z,15,3,10,turf)
+   step.LeftSurface=Enum.SurfaceType.Studs step.RightSurface=Enum.SurfaceType.Studs step.TopSurface=Enum.SurfaceType.Studs
+   if (j+k)%4==0 then
+    for n=1,3 do block(field,i*(51+4*k+n*.64),13+k*3,z+n*.6,.84,.86,.84,n==2 and 0xFFF453 or 0xFF88BB) end
+   end
+  end
   for n=-1,1 do
    local h=2+(j*7+n*3)%5
    block(field,i*50,8-h*.5,z+n*3,1.6,h,2.9,turf)
   end
-  if j%2==0 then
+  if j%2==0 and j>=20 then
    for n=1,3 do
     local p=block(field,i*(44+n),-7,z+n,1.6,3+n,1.7,sky and 0xE16CFF or frost and 0xB6F9FF or 0xFFBF36,false,true)
     p.CFrame*=rot(.3*n,0,i*.25)
    end
   end
   if j%2==1 then
-   pine(field,x,12,z)
+   grove(x+8*i,18.5,z,j%6==1 and 0xFFAFD8 or 0x5AD434,j>=10 and j<20)
+   if j<20 then grove(i*44,-9,z,j%4==1 and 0xFFB6DB or 0x67DC42,j>=10) end
    for k=0,1 do
     local col=k==0 and 0x74E0FA or 0x223452
     block(field,i*(49.9-k*.16),-7,z,.3,4,8-k,col,false,k==0)
@@ -1190,6 +1333,7 @@ for j=0,44 do
   end
  end
  if j%5==0 then
+  block(field,0,-8.93,z+5,100,.1,.34,white,false,true)
   for n=-1,1 do block(field,(-1)^j*48+n*7,27+math.abs(n)*-2,z,12,6,9,white) end
  end
 end
@@ -1197,30 +1341,41 @@ for _,zone in ipairs(R.zones) do
  local edge=block(field,0,-8.94,-zone[3],99,.1,.32,white,false,true)
  if zone[2]>4 then sign(edge,zone[1].." • "..zone[2].." RANGE",6,260,85) end
 end
+block(field,0,12,-452,101,45,4,0x251945)
+block(plaza,0,9,131,182,20,4,wood,true)
+block(plaza,0,20,131,182,4,5,0x4CEF1C)
 local wall=block(plaza,0,7,-.4,180,18,.5,white,true)
 wall.Transparency=1
 for i=1,R.players do
- local side,z=R.plot(i)
+ local x,z=R.plot(i)
  local m=A.model(plots,"Plot"..i)
- local x=side*31
- for _,dz in ipairs({-12,12}) do
-  for j=0,7 do block(m,x+side*j*6,1.6,z+dz,.76,3.2,.76,wood,true) end
-  for y=1,2 do block(m,side*52,y,z+dz,42,.51,.38,0xE89446,true) end
+ local function fence(cx,cz,count,dx,dz)
+  for n=0,count do
+   local post=block(m,cx+n*dx,1.25,cz+n*dz,.68,2.5,.68,wood,true)
+   block(m,post.Position.X,2.52,post.Position.Z,.82,.22,.82,0xEF994A)
+  end
+  for _,y in ipairs({.86,1.93}) do
+   block(m,cx+count*dx/2,y,cz+count*dz/2,math.abs(count*dx)+.22,.22,math.abs(count*dz)+.22,0xDE7631,true)
+  end
  end
- block(m,side*73,1,z,.7,2,24,wood,true)
+ for _,iSide in ipairs({-1,1}) do
+  fence(x+13*iSide,z,7,0,6)
+  fence(x+13*iSide,z,2,-4.5*iSide,0)
+ end
+ fence(x-13,z+42,4,6.5,0)
  local gate=block(m,x,.08,z,8,.15,8,0x44ED89)
  local label=sign(gate,"OPEN PEN",7,235,64)
  label.TextColor3=A.color(0x71FF8A)
  local face=Instance.new("ImageLabel",label.Parent)
  face.BackgroundTransparency=1 face.Position=UDim2.fromScale(.5,-1)
  face.AnchorPoint=Vector2.new(.5,0) face.Size=UDim2.fromOffset(46,46)
- local pad=block(m,x,.1,z+8,7,.2,5,0xFFBD22)
+ local pad=block(m,x+9,.1,z-5,7,.2,5,0xFFBD22)
  local cap=sign(pad,"",2,170,18)
  local buy=block(m,x,.1,z-8,6,.2,6,0xFFCF32)
  local cost=sign(buy,"",6,215,19)
- local ring=A.disc(m,V(side*23,.07,z-8),3.26,.14,0x54E5FF)
- A.disc(m,V(side*23,.16,z-8),2.91,.08,0x329EBB)
- W.plots[i]={m=m,side=side,z=z,label=label,face=face,cap=cap,cost=cost,ring=ring,gate=gate}
+ local ring=A.disc(m,V(x-8,.07,z-8),3.26,.14,0x54E5FF)
+ A.disc(m,V(x-8,.16,z-8),2.91,.08,0x329EBB)
+ W.plots[i]={m=m,x=x,z=z,label=label,face=face,cap=cap,cost=cost,ring=ring,gate=gate}
 end
 function W.refresh(p,reset)
  local a=W.plots[p.plot]
@@ -1234,8 +1389,8 @@ function W.refresh(p,reset)
  a.animals=A.model(a.m,"Residents")
  if not reset then
   for j,v in ipairs(d.pens) do
-   local pet=A.animal(a.animals,v.s,math.min(1.26,.83*R.sizes[v.k][3]),v)
-   pet:PivotTo(F(a.side*(39+9*((j-1)%4)),0,a.z-8+5.4*math.floor((j-1)/4))*rot(0,-a.side*math.pi/2,0))
+   local pet=A.animal(a.animals,v.s,math.min(1.98,1.04*R.sizes[v.k][3]),v)
+   pet:PivotTo(F(a.x-9+6*((j-1)%4),0,a.z+6+9*math.floor((j-1)/4))*rot(0,math.pi,0))
    pet:SetAttribute("CatchId",v.id)
   end
  end
@@ -1255,12 +1410,12 @@ function W.refresh(p,reset)
  for _,i in ipairs({-1,1}) do block(m,i*.19,3.94,.63,.1,.16,.06,wood) end
  block(m,0,3.62,.63,.32,.07,.06,wood)
  if d.gym==0 then for _,part in m:GetChildren() do part.Transparency=.55 end end
- m:PivotTo(F(a.side*31,.18,a.z-8)*rot(0,-a.side*math.pi/2,0))
+ m:PivotTo(F(a.x,.18,a.z-8)*rot(0,math.pi,0))
 end
 for _,side in ipairs({-1,1}) do
  local x=side*47
  block(plaza,x,1.5,5,15,3,5,wood,true)
- for j=-4,4 do block(plaza,x+j*1.7,6,5,1.72,.9,8,j%2==0 and white or side==-1 and 0xFF3541 or 0x21BF66).CFrame*=rot(.14,0,0) end
+ for j=-4,4 do block(plaza,x+j*1.7,6,5,1.72,.9,8,j%2==0 and white or side==-1 and 0x24BFFF or 0xFF3541).CFrame*=rot(.14,0,0) end
  for _,i in ipairs({-1,1}) do block(plaza,x+i*6,4,4,.6,5,.6,wood) end
  local desk=block(plaza,x,2.9,5,16,.35,6,tan)
  sign(desk,side==-1 and "HAT SHOP" or "SELL",3,148,65)
@@ -1445,9 +1600,9 @@ local function launch(p,id,token)
 end
 local function petAction(p,action,id,other)
  local d=p.d
- local side,z=R.plot(p.plot)
+ local plotX,z=R.plot(p.plot)
  local sell=action=="Sell"
- if sell and not near(p,47,5,13) or not sell and not near(p,side*31,z,12) then reject(p,sell and "Visit the Sell booth" or "Walk to your gate") return end
+ if sell and not near(p,47,5,13) or not sell and not near(p,plotX,z,12) then reject(p,sell and "Visit the Sell booth" or "Walk to your gate") return end
  local list,index,v
  if d.carry and d.carry.id==id then v=d.carry end
  for _,l in ipairs({d.pens,d.bag}) do
@@ -1505,7 +1660,7 @@ local function request(user,action,id,other)
  if action=="Boost" and p.train then p.boost=t+1.5 send(p,"Boost",p.boost) return end
  if p.train or p.aim or p.release then return end
  settle(p)
- local side,z=R.plot(p.plot)
+ local plotX,z=R.plot(p.plot)
  if action=="Aim" then
   local r=root(p)
   if d.carry or t<(p.cool or 0) or math.abs(r.Position.X)>23 or not near(p,r.Position.X,2,5) then send(p,"Reset") return end
@@ -1513,14 +1668,14 @@ local function request(user,action,id,other)
   p.aim=guid() p.expire=t+90
   r.CFrame=F(R.lane(p.plot),3.6,2) r.Anchored=true p.frozen=r
   send(p,"Aim",p.aim)
- elseif action=="Train" and d.gym>0 and not d.carry and near(p,side*23,z-8,4) then
+ elseif action=="Train" and d.gym>0 and not d.carry and near(p,plotX-8,z-8,4) then
   p.train=t p.phase=0 p.hit=false p.boost=0
   local part=root(p)
-  part.CFrame=CFrame.lookAt(part.Position,V(side*31,part.Position.Y,z-8))
+  part.CFrame=CFrame.lookAt(part.Position,V(plotX,part.Position.Y,z-8))
   send(p,"Train",t)
  elseif action=="Dummy" or action=="Slots" then
   local gym=action=="Dummy"
-  if not near(p,side*31,z+(gym and -8 or 8),9) or d.carry then return end
+  if not near(p,plotX+(gym and 0 or 9),z+(gym and -8 or -5),9) or d.carry then return end
   local tier=gym and d.gym or d.slots
   if id~=tier then return end
   local nextTier=R.training[tier+1]
@@ -1553,9 +1708,9 @@ Run.Heartbeat:Connect(function()
    local d=p.d
    if p.spawned then
     local part=root(p)
-    local side,z=R.plot(p.plot)
+    local plotX,z=R.plot(p.plot)
     local line=part and math.abs(part.Position.X)<22 and part.Position.Z>0 and part.Position.Z<=4.3
-    local ring=near(p,side*23,z-8,3.2)
+    local ring=near(p,plotX-8,z-8,3.2)
     if not p.train and not p.aim and not p.release and not d.carry then
      if line and not p.line then request(p.user,"Aim") end
      if ring and not p.ring and d.gym>0 then request(p.user,"Train") end
@@ -1564,8 +1719,8 @@ Run.Heartbeat:Connect(function()
    end
    if p.aim and t>p.expire or p.release and t>p.release then stop(p) p.release=nil send(p,"Reset") end
    if p.train then
-    local side,z=R.plot(p.plot)
-    if not near(p,side*23,z-8,4.6) then stop(p) send(p,"Reset")
+    local plotX,z=R.plot(p.plot)
+    if not near(p,plotX-8,z-8,4.6) then stop(p) send(p,"Reset")
     else
      p.phase+=math.min(.15,t-p.train)*(t<p.boost and 2 or 1)
      p.train=t
@@ -1619,7 +1774,7 @@ local cam=workspace.CurrentCamera
 local V,F,B=Vector3.new,CFrame.new,CFrame.Angles
 local function now() return workspace:GetServerTimeNow() end
 local function send(...) remote:FireServer(...) end
-local d,plot,side,z,lane,character,root
+local d,plot,plotX,z,lane,character,root
 local mode,started,noticeUntil="Explore",0,0
 local arrivals={}
 local nextBird,nextStep,nextBell=0,0,0
@@ -1683,6 +1838,7 @@ local options={}
 local function option(text,fn) table.insert(options,{text,fn}) end
 local function show(name,i)
  menu=name page=i or 1 options={}
+ local entries
  local title,text,obj=name,"",nil
  local function wrap(n) page=(page-1)%math.max(1,n)+1 end
  
@@ -1736,21 +1892,21 @@ local function show(name,i)
   text=gym and n and (n[1].." • +"..n[3].." Range / hit\n$"..n[2]) or not gym and (tier.." → "..(tier+2).." slots\n$"..R.price(tier)) or "MAX"
   option("Buy",function() send(name,tier) end)
  else
-  local all={}
+  local all={} entries=all
   if d.carry then table.insert(all,{d.carry,"Carried"}) end
   for _,v in d.pens do table.insert(all,{v,"Pen"}) end
   for _,v in d.bag do table.insert(all,{v,"Storage"}) end
   wrap(#all)
-  title=name.." • "..#d.pens.."/"..d.slots.."   Storage "..#d.bag.."/"..R.storage
+  title=(name=="Sell" and "Sell Animals" or "My Animals").."   "..#d.pens.."/"..d.slots
   text="No animals yet"
   if all[page] then
    local v,loc=unpack(all[page])
-   obj=A.animal(nil,v.s,.92,v)
+   obj=nil
    text=loc.." • "..R.title(v).."\n"..R.hats[v.h][1].." • $"..v.income.."/s"..(v.locked and "\nLOCKED" or "")
    if name=="Sell" then
     text..="\nSell for $"..(v.income*30).."\nLose $"..(loc=="Pen" and v.income or 0).."/s"
     if not v.locked then
-     option(confirm==v.id and "Confirm" or "Sell",function()
+     option(confirm==v.id and "Confirm sale" or "Sell "..R.money(v.income*30),function()
       if confirm==v.id then send("Sell",v.id,v.income*30) confirm=nil
       else confirm=v.id show(name,page) end
      end)
@@ -1770,7 +1926,7 @@ local function show(name,i)
  local items={}
  for _,o in ipairs(options) do table.insert(items,o[1]) end
  U.catalog(name=="Hats" and page or nil,d)
- U.menu(title,text,obj,items) change("Menu")
+ U.menu(title,text,obj,items) U.list(entries,page,d,name=="Sell") change("Menu")
  if pad() then gui.SelectedObject=U.panel.Panel.Close end
 end
 local function targetAt(a,t)
@@ -1820,6 +1976,7 @@ local function throw()
 end
 function U.action(name)
  shopTime=nil
+ if name:match("^Row") and menu then confirm=nil show(menu,tonumber(name:sub(4))) return end
  if name:match("^Pick") and menu=="Hats" then show("Hats",U.pick(tonumber(name:sub(-1)))) return end
  if name=="Skip" and (mode=="Throw" or mode=="Luck") then
   tour=nil
@@ -1910,7 +2067,7 @@ remote.OnClientEvent:Connect(function(event,data,i,extra)
   if data~=user.UserId then task.spawn(flight,data,extra.pet) end
   return
  end
- d=data plot=i lane=R.lane(i) side,z=R.plot(i)
+ d=data plot=i lane=R.lane(i) plotX,z=R.plot(i)
  character=user.Character root=character and character:FindFirstChild("HumanoidRootPart")
  if event=="Reset" then cleanup()
  elseif event=="State" and extra then notice(extra,5)
@@ -1932,7 +2089,7 @@ remote.OnClientEvent:Connect(function(event,data,i,extra)
  elseif event=="Hit" and mode=="Train" then
   phase=.45
   notice(extra and extra.." UNLOCKED!" or "+"..R.training[d.gym][3].." RANGE",extra and 2 or .38)
-  director:burst(V(side*30,4,z-8),0xFFE3A6,8) director:ring(V(side*31,4,z-8),0xFFF5BF,2.6) audio.play("Tok",.96+math.random()*.09)
+  director:burst(V(plotX,4,z-8),0xFFE3A6,8) director:ring(V(plotX,4,z-8),0xFFF5BF,2.6) audio.play("Tok",.96+math.random()*.09)
  elseif event=="Placed" or event=="Bought" then
   if event=="Placed" and #d.pens>0 then arrivals[d.pens[#d.pens].id]=now() end
   cleanup() audio.play("Ping") if extra then notice(extra,3.5) end
@@ -1970,32 +2127,32 @@ local function explore(t)
  if near(-47,5,10) and t>nextBell then nextBell=t+20 audio.play("Bell",1,"Ambience") end
  local goal=R.step(d)
  U.cash.Text=R.money(d.cash).."\n+"..R.money(R.rate(d)).."/s"
- U.range.Text="RANGE "..d.range
+ U.range.Text="★  RANGE "..d.range
  U.goal.Text=goal
  local target=V(lane,0,2)
- if d.carry then target=V(side*31,0,z)
- elseif d.catches>0 and d.gym==0 then target=V(side*31,0,z-8)
- elseif d.catches>0 and d.range<9 then target=V(side*23,0,z-8) end
+ if d.carry then target=V(plotX,0,z)
+ elseif d.catches>0 and d.gym==0 then target=V(plotX,0,z-8)
+ elseif d.catches>0 and d.range<9 then target=V(plotX-8,0,z-8) end
  U.arrow.Visible=goal~=""
  if goal~="" then guide(target,t) else for _,p in markers do p.Transparency=1 end end
  local line=pos.Z<=4.3 and pos.Z>0 and math.abs(pos.X)<22
 
 
- local ring=near(side*23,z-8,3.2)
+ local ring=near(plotX-8,z-8,3.2)
 
 
  action=nil
  local function prompt(text,fn)
   U.prompt.Text=(touch() and "" or pad() and "X • " or "E • ")..text action=fn
  end
- if near(side*31,z,6.2) then
+ if near(plotX,z,6.2) then
   if d.carry and #d.pens<d.slots then prompt("PLACE",function() send("Place",d.carry.id) end)
   else prompt("MANAGE PEN",function() show("Pen") end) end
- elseif near(side*31,z-8,6.7) and d.gym<4 and not d.carry then
+ elseif near(plotX,z-8,6.7) and d.gym<4 and not d.carry then
   local n=R.training[d.gym+1]
   prompt(n[1].." • "..R.money(n[2]),function() show("Dummy") end)
  elseif ring and d.gym>0 and not d.carry then prompt("TRAIN",function() send("Train") end)
- elseif near(side*31,z+8,6) and d.slots<R.limit then prompt("ADD SLOTS",function() show("Slots") end)
+ elseif near(plotX+9,z-5,6) and d.slots<R.limit then prompt("ADD SLOTS",function() show("Slots") end)
  elseif near(-47,5,12) then prompt("HAT SHOP",function() show("Hats") end)
  elseif near(47,5,12) then prompt("SELL",function() show("Sell") end)
  elseif near(23,122,12) then prompt("INDEX",function() show("Index") end)
@@ -2008,8 +2165,13 @@ local function aim(t,dt)
  local narrow=math.max(1,cam.ViewportSize.Y/cam.ViewportSize.X)
  local horizontal=(input:IsKeyDown(Enum.KeyCode.D) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
  pan=math.clamp(pan+horizontal*dt*32,-42,42)
- director:look(V(pan,34*narrow,15-zoom),V(pan,-6,-17-zoom),57)
- U.aim.Text=focus and ("TARGET  •  "..string.upper(R.species[R.targets[focus].s])) or "CHOOSE YOUR ANIMAL"
+ local height=.65+4*(narrow-1)
+ director:look(V(pan,height,-.65-zoom),V(pan,-10.8,-34-zoom),math.min(86,62+23*(narrow-1)))
+ U.hand(d.h)
+ local boundary,onScreen=cam:WorldToViewportPoint(V(lane-math.min(12,R.range(d.range)*.42),-8.5,-R.range(d.range)*.91))
+ U.edge.Visible=onScreen and boundary.Y>cam.ViewportSize.Y*.31
+ U.edge.Position=UDim2.fromOffset(boundary.X-U.gui.AbsolutePosition.X,boundary.Y-U.gui.AbsolutePosition.Y)
+ U.aim.Text=focus and ("TARGET  •  "..string.upper(R.species[R.targets[focus].s])) or "AIM AT AN ANIMAL"
  local nextZ=R.nextZone(d.range)
  U.limit.Text=R.range(d.range).." STUDS"..(nextZ and "  •  NEXT "..string.upper(nextZ[1]).." AT "..nextZ[2].." RANGE" or "")
  U.hint.Text=touch() and "Tap to pick • Swipe to pan • Pinch to zoom" or pad() and "D-pad • Select    LT / RT • Zoom" or "WASD to aim • Click to pick"
@@ -2051,7 +2213,7 @@ local function residents(t)
   local start=arrivals[m:GetAttribute("CatchId")]
   local u=math.clamp((t-(start or 0))/1.65,0,1)
   local walk=math.sin(t*9+i)
-  local pos=F(side*33,0,z)*B(0,side*math.pi/2,0)
+  local pos=F(plotX,0,z)*B(0,math.pi,0)
   m:PivotTo(pos:Lerp(home,u)*F(0,math.abs(walk)*(.04+.17*(1-u)),0)*B(0,.16*math.sin(t+i),walk*(.035+.12*(1-u))))
  end
 end
@@ -2062,17 +2224,18 @@ local function animals(t)
  local center=(mode=="Aim" or mode=="Committed") and zoom or 0
  for id,a in R.targets do
   local m=moving[id]
-  local show=available(a,t) and math.abs(a.d-center)<(d.settings.Low and 58 or 92)
+  local scenery=d.catches==0 and not a.owner and a.d>=25 and (not a.x or a.id%2==0)
+  local show=(available(a,t) or scenery) and a.d>center-35 and a.d<center+(d.settings.Low and 92 or 195)
   if mode=="Throw" or mode=="Luck" then show=false end
   if show then
    if not m then m=A.animal(localWorld,a.s,1) moving[id]=m end
    local pos,r=targetAt(a,t)
    local f=math.sin(t*5+id)
    m:PivotTo(F(pos+V(0,.21*math.abs(f),0))*B(0,a.x and f*.24 or id%2==0 and 1.2 or -1.2,.075*f))
-   local lock=r>d.range
+   local lock=scenery or r>d.range
    if m:GetAttribute("Locked")~=lock then
     m:SetAttribute("Locked",lock)
-    for _,part in m:GetChildren() do part.LocalTransparencyModifier=lock and .48 or 0 end
+    for _,part in m:GetChildren() do part.LocalTransparencyModifier=lock and .19 or 0 end
    end
    for _,part in m:GetChildren() do
     if part.Name=="Eye" or part.Name=="Glint" then part.Transparency=(t+id*.37)%4.2<.13 and 1 or 0 end

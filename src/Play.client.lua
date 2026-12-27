@@ -14,7 +14,7 @@ local cam=workspace.CurrentCamera
 local V,F,B=Vector3.new,CFrame.new,CFrame.Angles
 local function now() return workspace:GetServerTimeNow() end
 local function send(...) remote:FireServer(...) end
-local d,plot,side,z,lane,character,root
+local d,plot,plotX,z,lane,character,root
 local mode,started,noticeUntil="Explore",0,0
 local arrivals={}
 local nextBird,nextStep,nextBell=0,0,0
@@ -78,6 +78,7 @@ local options={}
 local function option(text,fn) table.insert(options,{text,fn}) end
 local function show(name,i)
  menu=name page=i or 1 options={}
+ local entries
  local title,text,obj=name,"",nil
  local function wrap(n) page=(page-1)%math.max(1,n)+1 end
  
@@ -131,21 +132,21 @@ local function show(name,i)
   text=gym and n and (n[1].." • +"..n[3].." Range / hit\n$"..n[2]) or not gym and (tier.." → "..(tier+2).." slots\n$"..R.price(tier)) or "MAX"
   option("Buy",function() send(name,tier) end)
  else
-  local all={}
+  local all={} entries=all
   if d.carry then table.insert(all,{d.carry,"Carried"}) end
   for _,v in d.pens do table.insert(all,{v,"Pen"}) end
   for _,v in d.bag do table.insert(all,{v,"Storage"}) end
   wrap(#all)
-  title=name.." • "..#d.pens.."/"..d.slots.."   Storage "..#d.bag.."/"..R.storage
+  title=(name=="Sell" and "Sell Animals" or "My Animals").."   "..#d.pens.."/"..d.slots
   text="No animals yet"
   if all[page] then
    local v,loc=unpack(all[page])
-   obj=A.animal(nil,v.s,.92,v)
+   obj=nil
    text=loc.." • "..R.title(v).."\n"..R.hats[v.h][1].." • $"..v.income.."/s"..(v.locked and "\nLOCKED" or "")
    if name=="Sell" then
     text..="\nSell for $"..(v.income*30).."\nLose $"..(loc=="Pen" and v.income or 0).."/s"
     if not v.locked then
-     option(confirm==v.id and "Confirm" or "Sell",function()
+     option(confirm==v.id and "Confirm sale" or "Sell "..R.money(v.income*30),function()
       if confirm==v.id then send("Sell",v.id,v.income*30) confirm=nil
       else confirm=v.id show(name,page) end
      end)
@@ -165,7 +166,7 @@ local function show(name,i)
  local items={}
  for _,o in ipairs(options) do table.insert(items,o[1]) end
  U.catalog(name=="Hats" and page or nil,d)
- U.menu(title,text,obj,items) change("Menu")
+ U.menu(title,text,obj,items) U.list(entries,page,d,name=="Sell") change("Menu")
  if pad() then gui.SelectedObject=U.panel.Panel.Close end
 end
 local function targetAt(a,t)
@@ -215,6 +216,7 @@ local function throw()
 end
 function U.action(name)
  shopTime=nil
+ if name:match("^Row") and menu then confirm=nil show(menu,tonumber(name:sub(4))) return end
  if name:match("^Pick") and menu=="Hats" then show("Hats",U.pick(tonumber(name:sub(-1)))) return end
  if name=="Skip" and (mode=="Throw" or mode=="Luck") then
   tour=nil
@@ -305,7 +307,7 @@ remote.OnClientEvent:Connect(function(event,data,i,extra)
   if data~=user.UserId then task.spawn(flight,data,extra.pet) end
   return
  end
- d=data plot=i lane=R.lane(i) side,z=R.plot(i)
+ d=data plot=i lane=R.lane(i) plotX,z=R.plot(i)
  character=user.Character root=character and character:FindFirstChild("HumanoidRootPart")
  if event=="Reset" then cleanup()
  elseif event=="State" and extra then notice(extra,5)
@@ -327,7 +329,7 @@ remote.OnClientEvent:Connect(function(event,data,i,extra)
  elseif event=="Hit" and mode=="Train" then
   phase=.45
   notice(extra and extra.." UNLOCKED!" or "+"..R.training[d.gym][3].." RANGE",extra and 2 or .38)
-  director:burst(V(side*30,4,z-8),0xFFE3A6,8) director:ring(V(side*31,4,z-8),0xFFF5BF,2.6) audio.play("Tok",.96+math.random()*.09)
+  director:burst(V(plotX,4,z-8),0xFFE3A6,8) director:ring(V(plotX,4,z-8),0xFFF5BF,2.6) audio.play("Tok",.96+math.random()*.09)
  elseif event=="Placed" or event=="Bought" then
   if event=="Placed" and #d.pens>0 then arrivals[d.pens[#d.pens].id]=now() end
   cleanup() audio.play("Ping") if extra then notice(extra,3.5) end
@@ -365,32 +367,32 @@ local function explore(t)
  if near(-47,5,10) and t>nextBell then nextBell=t+20 audio.play("Bell",1,"Ambience") end
  local goal=R.step(d)
  U.cash.Text=R.money(d.cash).."\n+"..R.money(R.rate(d)).."/s"
- U.range.Text="RANGE "..d.range
+ U.range.Text="★  RANGE "..d.range
  U.goal.Text=goal
  local target=V(lane,0,2)
- if d.carry then target=V(side*31,0,z)
- elseif d.catches>0 and d.gym==0 then target=V(side*31,0,z-8)
- elseif d.catches>0 and d.range<9 then target=V(side*23,0,z-8) end
+ if d.carry then target=V(plotX,0,z)
+ elseif d.catches>0 and d.gym==0 then target=V(plotX,0,z-8)
+ elseif d.catches>0 and d.range<9 then target=V(plotX-8,0,z-8) end
  U.arrow.Visible=goal~=""
  if goal~="" then guide(target,t) else for _,p in markers do p.Transparency=1 end end
  local line=pos.Z<=4.3 and pos.Z>0 and math.abs(pos.X)<22
 
 
- local ring=near(side*23,z-8,3.2)
+ local ring=near(plotX-8,z-8,3.2)
 
 
  action=nil
  local function prompt(text,fn)
   U.prompt.Text=(touch() and "" or pad() and "X • " or "E • ")..text action=fn
  end
- if near(side*31,z,6.2) then
+ if near(plotX,z,6.2) then
   if d.carry and #d.pens<d.slots then prompt("PLACE",function() send("Place",d.carry.id) end)
   else prompt("MANAGE PEN",function() show("Pen") end) end
- elseif near(side*31,z-8,6.7) and d.gym<4 and not d.carry then
+ elseif near(plotX,z-8,6.7) and d.gym<4 and not d.carry then
   local n=R.training[d.gym+1]
   prompt(n[1].." • "..R.money(n[2]),function() show("Dummy") end)
  elseif ring and d.gym>0 and not d.carry then prompt("TRAIN",function() send("Train") end)
- elseif near(side*31,z+8,6) and d.slots<R.limit then prompt("ADD SLOTS",function() show("Slots") end)
+ elseif near(plotX+9,z-5,6) and d.slots<R.limit then prompt("ADD SLOTS",function() show("Slots") end)
  elseif near(-47,5,12) then prompt("HAT SHOP",function() show("Hats") end)
  elseif near(47,5,12) then prompt("SELL",function() show("Sell") end)
  elseif near(23,122,12) then prompt("INDEX",function() show("Index") end)
@@ -403,8 +405,13 @@ local function aim(t,dt)
  local narrow=math.max(1,cam.ViewportSize.Y/cam.ViewportSize.X)
  local horizontal=(input:IsKeyDown(Enum.KeyCode.D) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
  pan=math.clamp(pan+horizontal*dt*32,-42,42)
- director:look(V(pan,34*narrow,15-zoom),V(pan,-6,-17-zoom),57)
- U.aim.Text=focus and ("TARGET  •  "..string.upper(R.species[R.targets[focus].s])) or "CHOOSE YOUR ANIMAL"
+ local height=.65+4*(narrow-1)
+ director:look(V(pan,height,-.65-zoom),V(pan,-10.8,-34-zoom),math.min(86,62+23*(narrow-1)))
+ U.hand(d.h)
+ local boundary,onScreen=cam:WorldToViewportPoint(V(lane-math.min(12,R.range(d.range)*.42),-8.5,-R.range(d.range)*.91))
+ U.edge.Visible=onScreen and boundary.Y>cam.ViewportSize.Y*.31
+ U.edge.Position=UDim2.fromOffset(boundary.X-U.gui.AbsolutePosition.X,boundary.Y-U.gui.AbsolutePosition.Y)
+ U.aim.Text=focus and ("TARGET  •  "..string.upper(R.species[R.targets[focus].s])) or "AIM AT AN ANIMAL"
  local nextZ=R.nextZone(d.range)
  U.limit.Text=R.range(d.range).." STUDS"..(nextZ and "  •  NEXT "..string.upper(nextZ[1]).." AT "..nextZ[2].." RANGE" or "")
  U.hint.Text=touch() and "Tap to pick • Swipe to pan • Pinch to zoom" or pad() and "D-pad • Select    LT / RT • Zoom" or "WASD to aim • Click to pick"
@@ -446,7 +453,7 @@ local function residents(t)
   local start=arrivals[m:GetAttribute("CatchId")]
   local u=math.clamp((t-(start or 0))/1.65,0,1)
   local walk=math.sin(t*9+i)
-  local pos=F(side*33,0,z)*B(0,side*math.pi/2,0)
+  local pos=F(plotX,0,z)*B(0,math.pi,0)
   m:PivotTo(pos:Lerp(home,u)*F(0,math.abs(walk)*(.04+.17*(1-u)),0)*B(0,.16*math.sin(t+i),walk*(.035+.12*(1-u))))
  end
 end
@@ -457,17 +464,18 @@ local function animals(t)
  local center=(mode=="Aim" or mode=="Committed") and zoom or 0
  for id,a in R.targets do
   local m=moving[id]
-  local show=available(a,t) and math.abs(a.d-center)<(d.settings.Low and 58 or 92)
+  local scenery=d.catches==0 and not a.owner and a.d>=25 and (not a.x or a.id%2==0)
+  local show=(available(a,t) or scenery) and a.d>center-35 and a.d<center+(d.settings.Low and 92 or 195)
   if mode=="Throw" or mode=="Luck" then show=false end
   if show then
    if not m then m=A.animal(localWorld,a.s,1) moving[id]=m end
    local pos,r=targetAt(a,t)
    local f=math.sin(t*5+id)
    m:PivotTo(F(pos+V(0,.21*math.abs(f),0))*B(0,a.x and f*.24 or id%2==0 and 1.2 or -1.2,.075*f))
-   local lock=r>d.range
+   local lock=scenery or r>d.range
    if m:GetAttribute("Locked")~=lock then
     m:SetAttribute("Locked",lock)
-    for _,part in m:GetChildren() do part.LocalTransparencyModifier=lock and .48 or 0 end
+    for _,part in m:GetChildren() do part.LocalTransparencyModifier=lock and .19 or 0 end
    end
    for _,part in m:GetChildren() do
     if part.Name=="Eye" or part.Name=="Glint" then part.Transparency=(t+id*.37)%4.2<.13 and 1 or 0 end

@@ -6,7 +6,7 @@ The original place, scripts, instructions and old tests are in `legacy/`. The or
 
 ## How to play
 
-Walk to the yellow line. Pick a Sun Chick, Cotton Bunny or Dapple Calf. WASD moves the camera. Click an animal to select it, then click Throw or press Enter. On touch, swipe to pan, pinch to zoom and tap to pick before pressing Throw. On controller use the D-pad to select, triggers to zoom and A to confirm. Click another animal to change your selection. Q, Back or B cancels targeting. Skip becomes available after the server commits a result.
+Walk to the yellow line. The crosshair is a guide. Select an animal directly and use Throw to confirm. Pick a Sun Chick, Cotton Bunny or Dapple Calf. WASD moves the camera. Click an animal to select it, then click Throw or press Enter. On touch, swipe to pan, pinch to zoom and tap to pick before pressing Throw. On controller use the D-pad to select, triggers to zoom and A to confirm. Click another animal to change your selection. Q, Back or B cancels targeting. Skip becomes available after the server commits a result.
 
 Follow the arrows to your own green gate. Use E, the on-screen action or X to place your animal. Buy Wood for $1 at the yellow stand and step into the blue training ring. Tap, click or press A for a short 2× speed boost. Stop after five hits to reach Range 9. Return to the line to select a bunny or chick. Only placed animals earn.
 
@@ -26,7 +26,7 @@ Manage animals at your gate. Use the left stall for purchases and the right stal
 | src/Game.server.lua | ServerScriptService/Game | Validation, claims, training, money, roster and purchases |
 | src/Play.client.lua | StarterPlayer/StarterPlayerScripts/Play | Controls, modes, field visuals, prompts and menus |
 
-Runtime objects include Workspace/HatThrowWorld with Plaza, Plots and AnimalField, ReplicatedStorage/Toss, PlayerGui/HatThrowUI, client LocalAnimals and transient LocalShot. Lighting uses brightness 2 and global shadows. Streaming is disabled. The local place has MaxPlayers 6, six server admission slots, three pens per side, six centered lanes and six personal tutorial targets. Each pen still starts with eight animal slots. Roblox confirmed serverSize 6 for place 72520588387049. Audio changes were saved to Roblox Studio version 3. Publish the saved version to update live servers.
+Runtime objects include Workspace/HatThrowWorld with Plaza, Plots and AnimalField, ReplicatedStorage/Toss, PlayerGui/HatThrowUI, client LocalAnimals and transient LocalShot. Lighting uses brightness 2 and global shadows. Streaming is disabled. The local place has MaxPlayers 6, six server admission slots, six pens in a single row behind the spawn, six centered lanes and three personal starter choices per player. Each pen still starts with eight animal slots. Roblox confirmed serverSize 6 for place 72520588387049. Audio changes were saved to Roblox Studio version 3. Publish the saved version to update live servers.
 
 Build with Node using `node build.mjs`. Use `node build.mjs --check` for an exact source comparison. Close the disk place before rebuilding to prevent stale Studio edits from overwriting the build.
 

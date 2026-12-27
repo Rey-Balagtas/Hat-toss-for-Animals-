@@ -17,8 +17,8 @@ check.OnServerEvent:Connect(function(player,event)
   if #list==R.players and count==R.players then
    for _,u in list do
     local p=sessions[u]
-    local side,z=R.plot(p.plot==1 and 2 or 1)
-    root(p).CFrame=F(side*31,3,z)
+    local plotX,z=R.plot(p.plot==1 and 2 or 1)
+    root(p).CFrame=F(plotX,3,z)
    end
    task.wait(.6)
    check:FireAllClients("visit")

@@ -166,9 +166,9 @@ local function launch(p,id,token)
 end
 local function petAction(p,action,id,other)
  local d=p.d
- local side,z=R.plot(p.plot)
+ local plotX,z=R.plot(p.plot)
  local sell=action=="Sell"
- if sell and not near(p,47,5,13) or not sell and not near(p,side*31,z,12) then reject(p,sell and "Visit the Sell booth" or "Walk to your gate") return end
+ if sell and not near(p,47,5,13) or not sell and not near(p,plotX,z,12) then reject(p,sell and "Visit the Sell booth" or "Walk to your gate") return end
  local list,index,v
  if d.carry and d.carry.id==id then v=d.carry end
  for _,l in ipairs({d.pens,d.bag}) do
@@ -226,7 +226,7 @@ local function request(user,action,id,other)
  if action=="Boost" and p.train then p.boost=t+1.5 send(p,"Boost",p.boost) return end
  if p.train or p.aim or p.release then return end
  settle(p)
- local side,z=R.plot(p.plot)
+ local plotX,z=R.plot(p.plot)
  if action=="Aim" then
   local r=root(p)
   if d.carry or t<(p.cool or 0) or math.abs(r.Position.X)>23 or not near(p,r.Position.X,2,5) then send(p,"Reset") return end
@@ -234,14 +234,14 @@ local function request(user,action,id,other)
   p.aim=guid() p.expire=t+90
   r.CFrame=F(R.lane(p.plot),3.6,2) r.Anchored=true p.frozen=r
   send(p,"Aim",p.aim)
- elseif action=="Train" and d.gym>0 and not d.carry and near(p,side*23,z-8,4) then
+ elseif action=="Train" and d.gym>0 and not d.carry and near(p,plotX-8,z-8,4) then
   p.train=t p.phase=0 p.hit=false p.boost=0
   local part=root(p)
-  part.CFrame=CFrame.lookAt(part.Position,V(side*31,part.Position.Y,z-8))
+  part.CFrame=CFrame.lookAt(part.Position,V(plotX,part.Position.Y,z-8))
   send(p,"Train",t)
  elseif action=="Dummy" or action=="Slots" then
   local gym=action=="Dummy"
-  if not near(p,side*31,z+(gym and -8 or 8),9) or d.carry then return end
+  if not near(p,plotX+(gym and 0 or 9),z+(gym and -8 or -5),9) or d.carry then return end
   local tier=gym and d.gym or d.slots
   if id~=tier then return end
   local nextTier=R.training[tier+1]
@@ -274,9 +274,9 @@ Run.Heartbeat:Connect(function()
    local d=p.d
    if p.spawned then
     local part=root(p)
-    local side,z=R.plot(p.plot)
+    local plotX,z=R.plot(p.plot)
     local line=part and math.abs(part.Position.X)<22 and part.Position.Z>0 and part.Position.Z<=4.3
-    local ring=near(p,side*23,z-8,3.2)
+    local ring=near(p,plotX-8,z-8,3.2)
     if not p.train and not p.aim and not p.release and not d.carry then
      if line and not p.line then request(p.user,"Aim") end
      if ring and not p.ring and d.gym>0 then request(p.user,"Train") end
@@ -285,8 +285,8 @@ Run.Heartbeat:Connect(function()
    end
    if p.aim and t>p.expire or p.release and t>p.release then stop(p) p.release=nil send(p,"Reset") end
    if p.train then
-    local side,z=R.plot(p.plot)
-    if not near(p,side*23,z-8,4.6) then stop(p) send(p,"Reset")
+    local plotX,z=R.plot(p.plot)
+    if not near(p,plotX-8,z-8,4.6) then stop(p) send(p,"Reset")
     else
      p.phase+=math.min(.15,t-p.train)*(t<p.boost and 2 or 1)
      p.train=t

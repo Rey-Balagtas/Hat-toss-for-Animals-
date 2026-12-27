@@ -17,8 +17,8 @@ driver.OnServerEvent:Connect(function(u,event)
    for _,s in pairs(sessions) do root(s).CFrame=F(R.lane(s.plot),3.5,3) end
   end
  elseif event=="place" then
-  local side,z=R.plot(p.plot)
-  root(p).CFrame=F(side*31,3.5,z)
+  local plotX,z=R.plot(p.plot)
+  root(p).CFrame=F(plotX,3.5,z)
  elseif event=="done" then
   if R.rate(p.d)==3 and #p.d.pens==1 and not p.d.carry then done[p.plot]=true end
   if count(done)==6 then test:EndTest({plots=#W.plots,cap=Players.MaxPlayers,firstCatches=count(done),income=18}) end
@@ -33,7 +33,7 @@ repeat task.wait(.1) until mode=="Aim"
 focus=plot throw()
 repeat task.wait(.15) until mode=="Explore" and d.carry and not workspace:FindFirstChild("LocalShot")
 driver:FireServer("place")
-repeat task.wait(.1) until (root.Position-V(side*31,3,z)).Magnitude<5
+repeat task.wait(.1) until (root.Position-V(plotX,3,z)).Magnitude<5
 task.wait(.45)
 send("Place",d.carry.id)
 repeat task.wait(.1) until #d.pens==1 and not d.carry
